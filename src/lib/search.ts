@@ -1,4 +1,21 @@
-import { SEARCH_ENGINES } from './config';
+import { SEARCH_ENGINES, type SearchEngine } from './config';
+
+/**
+ * 检测浏览器默认搜索 API，不发起试探请求。
+ * @returns 浏览器是否提供默认搜索 API
+ */
+export function supportsDefaultSearch(): boolean {
+	return typeof chrome !== 'undefined' && typeof chrome.search?.query === 'function';
+}
+
+/**
+ * 提供当前浏览器可选的搜索引擎。
+ * @returns 搜索引擎选项
+ */
+export function availableSearchEngines(): SearchEngine[] {
+	if (supportsDefaultSearch()) return ['default'];
+	return (Object.keys(SEARCH_ENGINES) as SearchEngine[]).filter((engine) => engine !== 'default');
+}
 
 /**
  * 校验显式网页地址，只允许 HTTP(S)，拒绝控制字符和内嵌凭据。
@@ -39,7 +56,22 @@ export function normalizeUrlOrNull(query: string): string | null {
  * @returns 跳转地址
  */
 export function buildSearchUrl(query: string, engine: string): string {
-	const engines = SEARCH_ENGINES as Record<string, { name: string; url: string }>;
+	const engines = SEARCH_ENGINES as Record<string, { name: string; url: string | null }>;
 	return normalizeUrlOrNull(query) ??
-		(engines[engine]?.url ?? SEARCH_ENGINES.baidu.url) + encodeURIComponent(query);
+		(engines[engine]?.url ?? SEARCH_ENGINES.bing.url) + encodeURIComponent(query);
+}
+
+/**
+ * 网址直接返回，普通关键词优先交给浏览器的默认搜索服务。
+ * @param query 用户提交的非空输入
+ * @param engine 无默认搜索 API 时使用的引擎
+ * @returns 待跳转的地址；浏览器已处理搜索时返回 null
+ */
+export async function submitSearch(query: string, engine: SearchEngine): Promise<string | null> {
+	const url = normalizeUrlOrNull(query);
+	if (url) return url;
+	if (!supportsDefaultSearch()) return buildSearchUrl(query, engine);
+
+	await chrome.search.query({ text: query, disposition: 'CURRENT_TAB' });
+	return null;
 }

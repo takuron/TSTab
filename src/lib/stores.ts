@@ -22,7 +22,7 @@ export async function runAction(action: () => unknown | Promise<unknown>): Promi
 }
 
 function createSettingsStore() {
-	const { subscribe, set, update } = writable<Settings & { ready: boolean }>({ ...normalizeSettings({}), ready: false });
+	const { subscribe, set, update } = writable<Settings & { ready: boolean }>({ ...DEFAULT_CONFIG, quoteTypes: [...DEFAULT_CONFIG.quoteTypes], ready: false });
 	return {
 		subscribe,
 		async load(): Promise<void> {
@@ -133,8 +133,8 @@ export function faviconUrl(url: string): string {
 export async function importBackup(data: unknown): Promise<void> {
 	const config = validateBackup(data);
 	await StorageManager.transaction(async (storage) => {
-		await storage.setMultiple({ ...DEFAULT_CONFIG, [STORAGE_KEYS.QUICK_ACCESS]: [],
-			[STORAGE_KEYS.QUOTE_CACHE]: emptyQuoteCache(), ...config });
+		await storage.setMultiple({ [STORAGE_KEYS.QUICK_ACCESS]: [],
+			[STORAGE_KEYS.QUOTE_CACHE]: emptyQuoteCache(), ...config, ...normalizeSettings(config) });
 	});
 	await Promise.all([settings.load(), quickAccess.load()]);
 }

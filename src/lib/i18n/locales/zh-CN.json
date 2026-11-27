@@ -1,5 +1,6 @@
 {
 	"engine": {
+		"default": "默认",
 		"google": "Google",
 		"baidu": "百度",
 		"bing": "Bing",

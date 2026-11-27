@@ -15,7 +15,7 @@ TSTab 是 SvelteKit adapter-static 全预渲染的 Chrome/Edge MV3 新标签页�
 | `src/lib/storage.ts` | Chrome 本地存储、开发环境 localStorage、Web Locks 与变更监听 |
 | `src/lib/validation.ts` | 设置、URL/图片来源、快捷访问、缓存与配置备份校验；`searchEngine` 取值与内置引擎清单同步 |
 | `src/lib/controls.ts` | 表单控件 action，在保存失败时主动恢复已保存值 |
-| `src/lib/search.ts` | HTTP(S) URL 校验、搜索输入识别和引擎查询地址 |
+| `src/lib/search.ts` | HTTP(S) URL 校验、搜索输入识别、默认搜索 API 检测与兼容回退 |
 | `src/lib/stores.ts` | settings、quickAccess、bookmarkDock、quote、操作错误和导入导出 |
 | `src/lib/dockIcons.ts` | 域名与本地 SVG 预置图标映射 |
 | `src/lib/licenses.ts` | 设置面板中的第三方许可来源清单 |
@@ -73,12 +73,13 @@ TSTab 是 SvelteKit adapter-static 全预渲染的 Chrome/Edge MV3 新标签页�
 
 ## 7 MV3 构建与网络
 
-- `static/manifest.json` 是清单来源；权限为 `storage / activeTab / bookmarks`，host permission 仅包含一言域名。
+- `static/manifest.json` 是清单来源；权限为 `storage / activeTab / bookmarks / search`，host permission 仅包含一言域名。
 - popup 通过用户点击工具栏 action 获得当前标签页的临时访问权，不再申请广泛的 `tabs` 权限；不支持加入浏览器内部页等非 HTTP(S) 地址。
 - 必须使用 `pnpm run build`：Vite 预渲染 `/newtab` 与 `/popup`，随后 patch-manifest.mjs 将 HTML 内联脚本外部化到 `build/app/bootstrap/`，移除 modulepreload，写入 `script-src 'self'; object-src 'self'`。
 - `kit.appDir = 'app'` 避免使用保留目录名 `_app`，`paths.relative = false`；禁止手工修改 build。原生扩展本地化的 `_locales` 是允许的特殊目录，须随静态资源复制进产物。构建补丁调用 `validateExtensionLocales()` 验证最终产物，缺少中文声明或消息引用时构建失败。
 - 运行时脚本与语言包全部本地打包；运行时依赖包含 Svelte 和 svelte-i18n 及其传递依赖。
-- 一言使用 HTTPS JSON API；URL 背景、未命中预置图标的 favicon 会请求相应第三方，搜索提交直接跳转到选定引擎。没有第三方分析或远端上报。
+- 一言使用 HTTPS JSON API；URL 背景、未命中预置图标的 favicon 会请求相应第三方。没有第三方分析或远端上报。
+- 初始化设置时检测 `chrome.search.query` 是否存在，无需发送测试查询。缺少有效的搜索设置时，支持该 API 的浏览器保存「默认」，其他环境保存 Bing。已有有效设置和备份中的搜索设置原样保留。支持该 API 时，关键词始终交给浏览器当前配置的搜索引擎；API 缺失时，使用已保存的手动选项或由「默认」回退至 Bing。输入网址直接打开；API 执行失败显示操作错误。
 
 ## 8 样式与可访问性
 
@@ -98,4 +99,4 @@ TSTab 是 SvelteKit adapter-static 全预渲染的 Chrome/Edge MV3 新标签页�
 
 浏览器与商店使用独立的原生本地化：manifest 的 `default_locale` 为 `zh_CN`，`name / description / action.default_title` 使用 `__MSG_*__` 引用。`static/_locales/zh_CN` 对应界面 `zh-CN`，`static/_locales/en` 对应界面 `en-US` 并覆盖英文地区变体。原生元数据由浏览器语言决定，设置中的语言偏好只影响扩展页面。新增语言需同步 `scripts/extension-locales.mjs` 的映射、界面注册、设置校验及完整语言包。
 
-`tests/i18n.test.mjs` 检查双语键与插值参数、实际消息格式化、组件静态文案/可访问性属性、动态翻译引用、原生清单与构建失败分支。商店的完整描述和徽标仍需在后台逐语言填写，详见 [Edge 语言提交说明](edge_i18n.md)。
+`tests/i18n.test.mjs` 检查双语键与插值参数、实际消息格式化、组件静态文案/可访问性属性、动态翻译引用、原生清单与构建失败分支。

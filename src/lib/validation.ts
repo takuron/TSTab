@@ -1,5 +1,5 @@
 import { DEFAULT_CONFIG, MAX_IMAGE_SIZE, SEARCH_ENGINES, STORAGE_KEYS } from './config';
-import { webUrlOrNull } from './search';
+import { supportsDefaultSearch, webUrlOrNull } from './search';
 import type { Hitokoto, QuickAccessItem, QuoteCache, Settings } from './types';
 
 /** 配置导入大小上限；允许包含一张转为 base64 的 5 MiB 图片。 */
@@ -54,8 +54,11 @@ export function validateSettingsPatch(value: unknown): Partial<Settings> {
  * @returns 完整且类型正确的设置
  */
 export function normalizeSettings(value: Record<string, unknown>): Settings {
-	return Object.fromEntries(Object.entries(validators).map(([key, validate]) =>
-		[key, validate(value[key]) ? value[key] : DEFAULT_CONFIG[key as keyof Settings]])) as unknown as Settings;
+	return Object.fromEntries(Object.entries(validators).map(([key, validate]) => {
+		if (validate(value[key])) return [key, value[key]];
+		if (key === STORAGE_KEYS.SEARCH_ENGINE && supportsDefaultSearch()) return [key, 'default'];
+		return [key, DEFAULT_CONFIG[key as keyof Settings]];
+	})) as unknown as Settings;
 }
 
 /**

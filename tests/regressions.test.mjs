@@ -28,6 +28,38 @@ test('独立页面同时修改不同设置不会回滚彼此的字段', async ()
 	assert.equal(env.db.locale, 'en-US'); assert.equal(env.db.searchEngine, 'google');
 });
 
+test('仅为缺失的搜索设置初始化默认值，保留已保存或导入的设置', async () => {
+	const browser = environment({}, { search() { assert.fail('初始化不应发送查询'); } });
+	const a = browser.context();
+	await a.stores.settings.load();
+	assert.equal(browser.db.searchEngine, 'default');
+	await a.stores.settings.save({ searchEngine: 'baidu' });
+	await a.stores.settings.load();
+	assert.equal(browser.db.searchEngine, 'baidu');
+	await a.stores.importBackup({ version: '1.0', config: { searchEngine: 'google' } });
+	assert.equal(browser.db.searchEngine, 'google');
+
+	const fallback = environment(), b = fallback.context();
+	await b.stores.settings.load();
+	assert.equal(fallback.db.searchEngine, 'bing');
+	await b.stores.importBackup({ version: '1.0', config: { searchEngine: 'default' } });
+	assert.equal(fallback.db.searchEngine, 'default');
+});
+
+test('关键词交由浏览器搜索，网址直达，无 API 时使用 Bing 回退', async () => {
+	const queries = [];
+	const browser = environment({}, { search: async (query) => { queries.push({ ...query }); } });
+	const { submitSearch } = browser.context().load('src/lib/search.ts');
+	assert.equal(await submitSearch('example.com', 'default'), 'https://example.com/');
+	assert.equal(await submitSearch('中文 搜索', 'bing'), null);
+	assert.deepEqual(queries, [{ text: '中文 搜索', disposition: 'CURRENT_TAB' }]);
+
+	const fallback = environment().context().load('src/lib/search.ts');
+	assert.equal(await fallback.submitSearch('中文 搜索', 'default'), 'https://www.bing.com/search?q=%E4%B8%AD%E6%96%87%20%E6%90%9C%E7%B4%A2');
+	const failing = environment({}, { search: async () => { throw new Error('Search unavailable'); } });
+	await assert.rejects(failing.context().load('src/lib/search.ts').submitSearch('keyword', 'default'), /Search unavailable/);
+});
+
 test('并发添加保留两项，按 ID 删除不会误删其他页面刚排序的条目', async () => {
 	const env = environment(), a = env.context(), b = env.context();
 	await Promise.all([a.stores.quickAccess.load(), b.stores.quickAccess.load()]);

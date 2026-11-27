@@ -7,7 +7,7 @@
 ## ✨ 功能特性
 
 - ⏰ **实时时间显示** — 时间与日期，每秒刷新
-- 🔍 **智能搜索** — 百度 / Google / Bing 多引擎，可识别并直接打开网址
+- 🔍 **智能搜索** — 跟随浏览器默认搜索引擎，API 不可用时新安装使用 Bing，可识别并直接打开网址
 - 💬 **每日一言** — 使用 [一言 API](https://hitokoto.cn/)，支持类型筛选与本地缓存
 - 🖼️ **自定义背景** — 默认渐变 / 默认图片 / 本地图片 / URL 图片四种模式
 - 🖱️ **快捷访问 Dock** — macOS 风格顶部/底部 Dock，可增删改、拖拽或键盘排序
@@ -22,7 +22,7 @@
 - [Tailwind CSS v4](https://tailwindcss.com/)（通过 `@tailwindcss/vite`）
 - [DaisyUI 5](https://daisyui.com/)
 - `@sveltejs/adapter-static`（静态站点 / 扩展构建）
-- Chrome Extensions MV3 API（`storage` / `activeTab` / `bookmarks`）
+- Chrome Extensions MV3 API（`storage` / `activeTab` / `bookmarks` / `search`）
 
 ## 📁 目录结构
 

@@ -2,11 +2,11 @@
 	// 设置面板：编辑、导入导出及无障碍对话框交互。
 	import { _, locale } from 'svelte-i18n';
 	import { persistedControl } from '$lib/controls';
-	import { DEFAULT_CONFIG, MAX_IMAGE_SIZE, SEARCH_ENGINES } from '$lib/config';
+	import { DEFAULT_CONFIG, MAX_IMAGE_SIZE } from '$lib/config';
 	import { SUPPORTED_LOCALES } from '$lib/i18n';
 	import { LICENSE_GROUPS, PROJECT_URL } from '$lib/licenses';
 	import { isExtension } from '$lib/storage';
-	import { webUrlOrNull } from '$lib/search';
+	import { availableSearchEngines, webUrlOrNull } from '$lib/search';
 	import { MAX_BACKUP_SIZE, validateBackup } from '$lib/validation';
 	import { bookmarkDock, exportBackup, importBackup, faviconUrl, operationError, quickAccess, quote, runAction, settings } from '$lib/stores';
 
@@ -32,6 +32,8 @@
 	let editTitle = '';
 	let editUrl = '';
 	let bookmarkFolders = [];
+	$: engines = $settings.ready ? availableSearchEngines() : ['bing'];
+	$: selectedEngine = engines.includes($settings.searchEngine) ? $settings.searchEngine : (engines.length === 1 ? engines[0] : 'bing');
 
 	// 打开设置面板且为书签模式时，加载书签文件夹列表供选择。
 	$: if (open && $settings.quickAccessMode === 'bookmark') {
@@ -261,10 +263,11 @@
 							<select
 								class="select select-sm select-bordered bg-black text-white"
 								aria-label={$_('settings.searchEngineLabel')}
-								use:persistedControl={{ value: $settings.searchEngine }} value={$settings.searchEngine}
+								use:persistedControl={{ value: selectedEngine }} value={selectedEngine}
+								disabled={engines.length === 1}
 								onchange={(e) => saveSettings({ searchEngine: e.currentTarget.value })}
 							>
-								{#each Object.keys(SEARCH_ENGINES) as value}
+								{#each engines as value}
 									<option value={value}>{$_('engine.' + value)}</option>
 								{/each}
 							</select>

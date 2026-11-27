@@ -36,7 +36,7 @@ pnpm run build
 
 产物输出到 `build/` 目录，包含 `manifest.json`、`newtab.html`、`popup.html` 及静态资源。
 
-商店语言由 `build/_locales/zh_CN/messages.json`、`build/_locales/en/messages.json` 和 manifest 中的消息引用共同声明，默认简体中文。构建会校验这些声明，缺失时直接失败。打包时必须保留 `_locales`（浏览器允许的特殊目录），并让 `manifest.json` 位于 ZIP 根目录。语言详情及提交文案见 [Edge 语言提交说明](edge_i18n.md)。
+扩展的原生语言由 `build/_locales/zh_CN/messages.json`、`build/_locales/en/messages.json` 和 manifest 中的消息引用共同声明，默认简体中文。构建会校验这些声明，缺失时直接失败。
 
 客户端构建通过 `scripts/bundled-licenses.mjs` 从实际打包模块收集第三方许可，并纳入 Tailwind/DaisyUI 的样式许可；产物附带项目 `LICENSE`、`THIRD_PARTY_LICENSES.txt` 与 `licenses/bundled-packages.json`。素材声明及许可正文由 `static/NOTICE.txt` 和 `static/licenses/` 提供。插件只读取本机已安装包，缺失许可正文时构建失败；不在构建期间联网下载许可。引入新素材或变更来源时需同步更新相应声明。
 
@@ -55,20 +55,8 @@ pnpm run build
 - newtab 页面可通过右键「检查」打开 DevTools；popup 可在弹窗上右键「检查」。
 - 存储数据可在 DevTools Console 中通过 `chrome.storage.local.get(null, console.log)` 查看。
 
-## 7 发布前回归
+## 7 回归测试
 
 运行 `pnpm run test`、`pnpm run check` 与 `pnpm run build`。回归测试使用独立 store 上下文和共享锁/存储模拟，并验证实际 svelte-i18n 插值。浏览器验收应加载最终 build，覆盖多页面保存、popup 固定语言、导入失败、离线一言、重复书签和设置 dialog 的 Tab/Esc/焦点恢复。开发模式须使用 localhost 或 HTTPS，保证 Web Locks 可用。
 
 可执行的 Chromium 冒烟测试：先 `pnpm run build`，再运行 `pnpm run test:browser`。需要系统安装 Chromium（可用 `CHROMIUM_PATH` 指定可执行文件）以及本机调试端口访问权限。脚本自行创建临时浏览器配置并在结束后删除，只操作其中的测试书签与存储，不连接日常使用的浏览器。涵盖原生 dialog 的 Tab/Esc/焦点、跨页面保存、复制/拖拽、键盘排序、重复书签、popup 语言与真实存储配额错误后的控件回退。
-
-## 8 隐私政策与 GitHub Pages
-
-`docs/privacy.html` 是独立的中英双语静态单页，样式内嵌，无脚本、远程字体或图片，不依赖扩展构建，可直接打开或由 GitHub Pages 提供。
-
-将该文件提交并推送到计划使用的发布分支后，在仓库 **Settings → Pages → Build and deployment** 选择 **Deploy from a branch**，选取该分支及 **/docs**，保存并等待部署完成。发布者指定的正式政策地址为 `https://takuron.com/TSTab/privacy.html`。提交商店前，在未登录的浏览器窗口中确认该 HTTPS 地址可访问，再将其填写到隐私政策字段。仅创建文件不代表已部署。
-
-页面使用单个 HTML 文件，不需要运行 SvelteKit 构建，也无需设置 Jekyll 主题。站点根路径未提供首页时，请直接访问 `/privacy.html`。发布源为 `/docs` 时，该目录下其他文件也可能被公开访问。
-
-维护隐私政策时，需同步核对本地存储、工具栏与书签访问、第三方网络请求、数据删除方式及联系渠道。当前联系渠道为项目 GitHub Issues；发布者须确认仓库公开且 Issues 已启用，需要私密联系方式时应替换或补充实际可用的邮箱。
-
-官方说明：[GitHub Pages 发布来源配置](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)。

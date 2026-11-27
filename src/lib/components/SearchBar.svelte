@@ -2,17 +2,21 @@
 	// 搜索输入与原生可键盘操作的引擎选择器。
 	import { _ } from 'svelte-i18n';
 	import { persistedControl } from '$lib/controls';
-	import { SEARCH_ENGINES } from '$lib/config';
-	import { buildSearchUrl } from '$lib/search';
+	import { availableSearchEngines, submitSearch } from '$lib/search';
 	import { runAction, settings } from '$lib/stores';
 
 	let query = '';
+	$: engines = $settings.ready ? availableSearchEngines() : ['bing'];
+	$: selectedEngine = engines.includes($settings.searchEngine) ? $settings.searchEngine : (engines.length === 1 ? engines[0] : 'bing');
 
 	function onSearch(event) {
 		event.preventDefault();
 		const q = query.trim();
 		if (!q) return;
-		window.location.href = buildSearchUrl(q, $settings.searchEngine);
+		void runAction(async () => {
+			const destination = await submitSearch(q, $settings.searchEngine);
+			if (destination) window.location.href = destination;
+		});
 	}
 
 </script>
@@ -33,10 +37,11 @@
 			class="flex-1 bg-transparent outline-none px-5 py-3 text-base text-white placeholder:text-white/60 select-text"
 		/>
 
-		<select aria-label={$_('search.engineAria')} use:persistedControl={{ value: $settings.searchEngine }} value={$settings.searchEngine}
+		<select aria-label={$_('search.engineAria')} use:persistedControl={{ value: selectedEngine }} value={selectedEngine}
+			disabled={engines.length === 1}
 			class="select select-sm w-auto bg-black/60 text-white border-white/20 rounded-full"
 			onchange={(e) => { const value = e.currentTarget.value; runAction(() => settings.save({ searchEngine: value })); }}>
-			{#each Object.keys(SEARCH_ENGINES) as value}
+			{#each engines as value}
 				<option value={value}>{$_('engine.' + value)}</option>
 			{/each}
 		</select>

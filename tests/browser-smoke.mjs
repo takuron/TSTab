@@ -41,7 +41,8 @@ async function page(url){const {targetId}=await browser.send('Target.createTarge
 const a=await page('chrome://newtab/');
 await a.until("document.querySelector('input[aria-label]') && typeof chrome.storage !== 'undefined'");
 console.log('newtab',await a.eval('location.href'));
-assert.deepEqual(await a.eval('chrome.runtime.getManifest().permissions'), ['storage', 'activeTab', 'bookmarks']);
+assert.deepEqual(await a.eval('chrome.runtime.getManifest().permissions'), ['storage', 'activeTab', 'bookmarks', 'search']);
+assert.equal(await a.eval('typeof chrome.search.query'), 'function');
 assert.equal(await a.eval('chrome.runtime.getManifest().default_locale'), 'zh_CN');
 assert.equal(await a.eval('chrome.runtime.getManifest().name'), 'TSTab');
 const nativeTitle = await a.eval("chrome.i18n.getMessage('actionTitle')");
@@ -51,6 +52,7 @@ assert.ok(await a.eval("chrome.runtime.getManifest().description === chrome.i18n
 const base=await a.eval('location.origin');
 // 等待首次迁移写入完成，避免测试数据与初始化的默认设置互相覆盖。
 await a.until("chrome.storage.local.get(['locale','quickAccess']).then(value=>value.locale==='browser' && Array.isArray(value.quickAccess))");
+assert.equal(await a.eval("chrome.storage.local.get('searchEngine').then(value => value.searchEngine)"), 'default');
 await a.eval("navigator.locks.request('tstab:storage',()=>chrome.storage.local.set({quoteEnabled:false,locale:'en-US',quickAccess:[{id:'a',title:'Alpha',url:'https://github.com/',icon:'',addedAt:1},{id:'b',title:'Beta',url:'https://google.com/',icon:'',addedAt:1}]}))");
 await a.until("document.documentElement.lang==='en-US' && document.querySelectorAll('nav a').length===2");
 assert.equal(await a.eval('document.title'), 'New Tab');
@@ -66,9 +68,10 @@ await b.until("document.documentElement.lang==='zh-CN'");
 assert.equal(await b.eval('document.title'), '新标签页');
 assert.match(await b.eval("document.querySelector('meta[name=description]').content"), /简洁的新标签页/);
 assert.ok(await a.eval("document.querySelector('dialog').textContent.includes('第三方 API')"));
-await b.eval("{const s=document.querySelector('select');s.value='google';s.dispatchEvent(new Event('change',{bubbles:true}));}");
-await a.until("document.querySelector('dialog select').value==='google'");
-assert.equal(await a.eval("chrome.storage.local.get(['locale','searchEngine']).then(x=>x.locale==='zh-CN'&&x.searchEngine==='google')"),true);
+await a.until("document.querySelector('dialog select').value==='default'");
+assert.equal(await a.eval("document.querySelector('dialog select').disabled"), true);
+assert.equal(await b.eval("document.querySelector('select').value"), 'default');
+assert.equal(await a.eval("chrome.storage.local.get(['locale','searchEngine']).then(x=>x.locale==='zh-CN'&&x.searchEngine==='default')"),true);
 // 剪切与拖拽不再被默认复制保护取消。
 assert.equal(await a.eval("{const input=document.querySelector('dialog input[type=text]'); const e=new Event('cut',{bubbles:true,cancelable:true}); input.dispatchEvent(e); !e.defaultPrevented;}"),true);
 assert.equal(await a.eval("{const handle=document.querySelector('[draggable=true]'); const e=new DragEvent('dragstart',{bubbles:true,cancelable:true,dataTransfer:new DataTransfer()}); handle.dispatchEvent(e); !e.defaultPrevented;}"),true);
@@ -120,7 +123,9 @@ await a.eval("chrome.storage.local.set({locale:'en-US'})");
 await a.until("document.documentElement.lang==='en-US'");
 await a.eval("chrome.storage.local.set({quickAccessMode:'bookmark',bookmarkFolderId:'1'})");
 await a.eval("Promise.all([chrome.bookmarks.create({parentId:'1',title:'Same 1',url:'https://github.com/'}),chrome.bookmarks.create({parentId:'1',title:'Same 2',url:'https://github.com/'})])");
-await a.send('Page.reload');await a.until("Array.from(document.querySelectorAll('nav a')).map(a=>a.textContent.trim()).join(',')==='Same 1,Same 2'");
+const previousTimeOrigin = await a.eval('performance.timeOrigin');
+await a.send('Page.reload');
+await a.until(`performance.timeOrigin !== ${previousTimeOrigin} && Array.from(document.querySelectorAll('nav a')).map(a=>a.textContent.trim()).join(',')==='Same 1,Same 2'`);
 assert.equal(await a.eval("Array.from(document.querySelectorAll('nav a')).map(a=>a.textContent.trim()).join(',')"),'Same 1,Same 2');
 await a.send('Emulation.setDeviceMetricsOverride',{width:1280,height:800,deviceScaleFactor:1,mobile:false});
 await a.eval("document.querySelector('button[aria-label=\"Open settings\"]').click()");

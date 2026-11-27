@@ -36,6 +36,7 @@ export function environment(initial = {}, options = {}) {
 			},
 			onChanged: { addListener(fn) { listeners.add(fn); }, removeListener(fn) { listeners.delete(fn); } }
 		}, bookmarks: { getTree(done) { done(structuredClone(options.bookmarks ?? [])); } } };
+		if (options.search) chrome.search = { query: options.search };
 		const context = createContext({ chrome, navigator: { locks }, crypto: webcrypto, URL, URLSearchParams,
 			AbortController, setTimeout: options.setTimeout ?? setTimeout, clearTimeout, queueMicrotask,
 			fetch: (...args) => env.fetch(...args), console: { error() {} } });

@@ -15,15 +15,16 @@ export const STORAGE_KEYS = {
 	LOCALE: 'locale'
 } as const;
 
-/** 内置搜索引擎及其查询地址。 */
+/** 搜索引擎及其查询地址；默认项由浏览器处理。 */
 export const SEARCH_ENGINES = {
+	default: { name: '默认', url: null },
 	google: { name: 'Google', url: 'https://www.google.com/search?q=' },
 	baidu: { name: '百度', url: 'https://www.baidu.com/s?wd=' },
 	bing: { name: 'Bing', url: 'https://www.bing.com/search?q=' },
 	duckduckgo: { name: 'DuckDuckGo', url: 'https://duckduckgo.com/?q=' },
 	startpage: { name: 'Startpage', url: 'https://www.startpage.com/sp/search?query=' },
 	sogou: { name: '搜狗', url: 'https://www.sogou.com/web?query=' }
-} satisfies Record<string, { name: string; url: string }>;
+} satisfies Record<string, { name: string; url: string | null }>;
 
 /** 内置搜索引擎标识。 */
 export type SearchEngine = keyof typeof SEARCH_ENGINES;
@@ -35,7 +36,7 @@ export const HITOKOTO_API = 'https://v1.hitokoto.cn/';
 export const DEFAULT_CONFIG = {
 	backgroundType: 'preset',
 	backgroundImage: 'images/kevin-jiner-g-6gKgRC30k-unsplash.jpg',
-	searchEngine: 'baidu',
+	searchEngine: 'bing',
 	quoteEnabled: false,
 	quoteTypes: ['a', 'b', 'c', 'd', 'i'],
 	copyProtection: true,

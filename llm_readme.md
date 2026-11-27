@@ -23,7 +23,7 @@
 - [一言 API 与双缓存机制](docs/quote_api.md)
 - [TODO 列表与路线图](docs/TODO.md)
 - [变更日志](docs/Changelog.md)
-- [Edge 商店语言声明与提交说明](docs/edge_i18n.md)
+- [本地打包与发布材料入口](release-materials/README.md)（目录由 Git 忽略）
 - [隐私政策单页（中英双语）](docs/privacy.html)
 
 ## 3 LLM 编码规范
