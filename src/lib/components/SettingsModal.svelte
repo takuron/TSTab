@@ -33,7 +33,7 @@
 	let editUrl = '';
 	let bookmarkFolders = [];
 	$: engines = $settings.ready ? availableSearchEngines() : ['bing'];
-	$: selectedEngine = engines.includes($settings.searchEngine) ? $settings.searchEngine : (engines.length === 1 ? engines[0] : 'bing');
+	$: selectedEngine = engines.includes($settings.searchEngine) ? $settings.searchEngine : 'bing';
 
 	// 打开设置面板且为书签模式时，加载书签文件夹列表供选择。
 	$: if (open && $settings.quickAccessMode === 'bookmark') {
@@ -264,7 +264,7 @@
 								class="select select-sm select-bordered bg-black text-white"
 								aria-label={$_('settings.searchEngineLabel')}
 								use:persistedControl={{ value: selectedEngine }} value={selectedEngine}
-								disabled={engines.length === 1}
+								disabled={!$settings.ready}
 								onchange={(e) => saveSettings({ searchEngine: e.currentTarget.value })}
 							>
 								{#each engines as value}

@@ -13,8 +13,8 @@ export function supportsDefaultSearch(): boolean {
  * @returns 搜索引擎选项
  */
 export function availableSearchEngines(): SearchEngine[] {
-	if (supportsDefaultSearch()) return ['default'];
-	return (Object.keys(SEARCH_ENGINES) as SearchEngine[]).filter((engine) => engine !== 'default');
+	const engines = Object.keys(SEARCH_ENGINES) as SearchEngine[];
+	return supportsDefaultSearch() ? engines : engines.filter((engine) => engine !== 'default');
 }
 
 /**
@@ -62,15 +62,15 @@ export function buildSearchUrl(query: string, engine: string): string {
 }
 
 /**
- * 网址直接返回，普通关键词优先交给浏览器的默认搜索服务。
+ * 网址直接返回，关键词使用用户选择的引擎。
  * @param query 用户提交的非空输入
- * @param engine 无默认搜索 API 时使用的引擎
+ * @param engine 已选择的引擎；默认项使用浏览器搜索 API
  * @returns 待跳转的地址；浏览器已处理搜索时返回 null
  */
 export async function submitSearch(query: string, engine: SearchEngine): Promise<string | null> {
 	const url = normalizeUrlOrNull(query);
 	if (url) return url;
-	if (!supportsDefaultSearch()) return buildSearchUrl(query, engine);
+	if (engine !== 'default' || !supportsDefaultSearch()) return buildSearchUrl(query, engine);
 
 	await chrome.search.query({ text: query, disposition: 'CURRENT_TAB' });
 	return null;

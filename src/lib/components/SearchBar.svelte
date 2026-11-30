@@ -7,7 +7,7 @@
 
 	let query = '';
 	$: engines = $settings.ready ? availableSearchEngines() : ['bing'];
-	$: selectedEngine = engines.includes($settings.searchEngine) ? $settings.searchEngine : (engines.length === 1 ? engines[0] : 'bing');
+	$: selectedEngine = engines.includes($settings.searchEngine) ? $settings.searchEngine : 'bing';
 
 	function onSearch(event) {
 		event.preventDefault();
@@ -38,7 +38,7 @@
 		/>
 
 		<select aria-label={$_('search.engineAria')} use:persistedControl={{ value: selectedEngine }} value={selectedEngine}
-			disabled={engines.length === 1}
+			disabled={!$settings.ready}
 			class="select select-sm w-auto bg-black/60 text-white border-white/20 rounded-full"
 			onchange={(e) => { const value = e.currentTarget.value; runAction(() => settings.save({ searchEngine: value })); }}>
 			{#each engines as value}

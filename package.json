@@ -1,6 +1,6 @@
 {
 	"name": "tstab",
-	"version": "1.0.1",
+	"version": "1.0.2",
 	"private": true,
 	"description": "一个基于 SvelteKit + Tailwind CSS v4 + DaisyUI 5 的简洁新标签页浏览器扩展",
 	"type": "module",

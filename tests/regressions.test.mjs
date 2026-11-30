@@ -46,12 +46,15 @@ test('仅为缺失的搜索设置初始化默认值，保留已保存或导入�
 	assert.equal(fallback.db.searchEngine, 'default');
 });
 
-test('关键词交由浏览器搜索，网址直达，无 API 时使用 Bing 回退', async () => {
+test('默认使用浏览器搜索，手动项直达所选引擎，无 API 时使用 Bing 回退', async () => {
 	const queries = [];
 	const browser = environment({}, { search: async (query) => { queries.push({ ...query }); } });
 	const { submitSearch } = browser.context().load('src/lib/search.ts');
 	assert.equal(await submitSearch('example.com', 'default'), 'https://example.com/');
-	assert.equal(await submitSearch('中文 搜索', 'bing'), null);
+	assert.equal(await submitSearch('example.com', 'google'), 'https://example.com/');
+	assert.equal(await submitSearch('中文 搜索', 'duckduckgo'), 'https://duckduckgo.com/?q=%E4%B8%AD%E6%96%87%20%E6%90%9C%E7%B4%A2');
+	assert.deepEqual(queries, []);
+	assert.equal(await submitSearch('中文 搜索', 'default'), null);
 	assert.deepEqual(queries, [{ text: '中文 搜索', disposition: 'CURRENT_TAB' }]);
 
 	const fallback = environment().context().load('src/lib/search.ts');
