@@ -11,7 +11,7 @@
 ```bash
 pnpm install        # 安装依赖
 pnpm run dev        # 本地开发（网页预览）
-pnpm run build      # 构建浏览器扩展产物到 build/
+pnpm run build      # 同时构建 build/ 和 build-firefox/
 pnpm run preview    # 预览构建产物
 pnpm run test       # 运行代码审计回归测试
 pnpm run check      # svelte-check 类型检查（每次编码任务后必须通过）
@@ -34,7 +34,7 @@ pnpm run dev
 pnpm run build
 ```
 
-产物输出到 `build/` 目录，包含 `manifest.json`、`newtab.html`、`popup.html` 及静态资源。
+Chrome 和 Edge 产物输出到 `build/`，桌面 Firefox 140+ 产物输出到 `build-firefox/`，包含 `manifest.json`、`newtab.html`、`popup.html` 及静态资源。
 
 扩展的原生语言由 `build/_locales/zh_CN/messages.json`、`build/_locales/en/messages.json` 和 manifest 中的消息引用共同声明，默认简体中文。构建会校验这些声明，缺失时直接失败。
 
@@ -49,6 +49,8 @@ pnpm run build
 3. 点击「加载已解压的扩展程序」，选择 `build/` 目录
 4. 打开新标签页即可看到新界面；点击工具栏扩展图标可使用「添加到快捷访问」弹窗
 
+Firefox 打开 `about:debugging#/runtime/this-firefox`，点击「临时载入附加组件」，选择 `build-firefox/manifest.json`。首次打开新标签页时确认保留更改。临时扩展会在退出浏览器时移除。远程站点图标默认关闭，可在快捷访问设置中授权；导入其他浏览器的备份后，请检查书签文件夹选择。
+
 ## 6 调试技巧
 
 - 修改代码后需重新 `pnpm run build` 并在扩展管理页点击「重新加载」才能生效。
@@ -60,6 +62,14 @@ pnpm run build
 运行 `pnpm run test`、`pnpm run check` 与 `pnpm run build`。回归测试使用独立 store 上下文和共享锁/存储模拟，并验证实际 svelte-i18n 插值。浏览器验收应加载最终 build，覆盖多页面保存、popup 固定语言、导入失败、离线一言、重复书签和设置 dialog 的 Tab/Esc/焦点恢复。开发模式须使用 localhost 或 HTTPS，保证 Web Locks 可用。
 
 可执行的 Chromium 冒烟测试：先 `pnpm run build`，再运行 `pnpm run test:browser`。需要系统安装 Chromium（可用 `CHROMIUM_PATH` 指定可执行文件）以及本机调试端口访问权限。脚本自行创建临时浏览器配置并在结束后删除，只操作其中的测试书签与存储，不连接日常使用的浏览器。涵盖原生 dialog 的 Tab/Esc/焦点、跨页面保存、复制/拖拽、键盘排序、重复书签、popup 语言与真实存储配额错误后的控件回退。
+
+### 桌面 Firefox 验证和源码复现
+
+从源码包根目录执行 `pnpm install --frozen-lockfile`、`pnpm run build`。本次验证使用 Node.js 26.15.1、pnpm 12.29.0。比较 `build-firefox/` 内文件与待审 ZIP 根目录，包含两套原生语言文件、许可及静态素材。打包应将目录内容直接放到 ZIP 根目录。可使用 `web-ext lint --source-dir build-firefox` 检查。正式签名使用固定 ID `tstab@takuron`，发布后保持不变。
+
+使用 web-ext 10.10.0 检查时有两项已知警告。Android 140 不支持数据授权声明，本项目仅面向桌面 Firefox，提交时只选择桌面。打包后的 `innerHTML` 赋值来自 Svelte 的 `src/internal/client/dom/reconciler.js` 模板创建逻辑，项目组件未使用 `{@html}`。升级依赖后需重新核对警告来源。
+
+先构建，再运行 `pnpm run test:firefox`。依赖 Python 3 和 Firefox，可用 `FIREFOX_PATH` 指定可执行文件。脚本使用独立临时配置及本机 Marionette 端口，开启浏览器界面调试以打开真实新标签页。通过不可用的本机代理阻断外部 HTTP(S)，仅检查搜索导航目标。验证新标签页接管、默认搜索、壁纸、书签 GUID 保存与重新加载、未授权图标、跨页同步和弹窗内部页提示。手动验收还需在普通网站上点击工具栏按钮添加/移除快捷访问，验证图标授权对话框、撤销授权及在线一言请求。
 
 ### 首屏与默认壁纸验证
 

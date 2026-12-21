@@ -5,6 +5,7 @@
 	import { faviconUrl, quickAccess, settings } from '$lib/stores';
 	import { isImageSource } from '$lib/validation';
 	import { webUrlOrNull } from '$lib/search';
+	import { activeTab, displayIcon, remoteIconsAllowed } from '$lib/webext';
 	import { isExtension } from '$lib/storage';
 
 	let tab = { title: '', url: '', icon: '' };
@@ -17,7 +18,7 @@
 
 	async function loadTab() {
 		if (isExtension()) {
-			const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
+			const active = await activeTab();
 			if (!active) {
 				showStatus('popup.statusNoTab', 'error');
 				return;
@@ -126,7 +127,7 @@ async function handleRemove() {
 	<!-- 内容 -->
 	<div class="flex-1 p-4">
 		<div class="flex items-center gap-3 p-3 mb-3 rounded-lg bg-white/10 backdrop-blur-md border border-white/20">
-			{#if tab.icon}
+			{#if displayIcon(tab.icon, $remoteIconsAllowed)}
 				<img src={tab.icon} alt="" class="w-8 h-8 rounded-md bg-white/20 flex-shrink-0" onerror={(e) => (e.currentTarget.style.visibility = 'hidden')} />
 			{:else}
 				<span class="w-8 h-8 rounded-md bg-white/20 flex-shrink-0"></span>

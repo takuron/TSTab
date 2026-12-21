@@ -5,6 +5,7 @@
 	import { DEFAULT_CONFIG, MAX_IMAGE_SIZE } from '$lib/config';
 	import { SUPPORTED_LOCALES } from '$lib/i18n';
 	import { LICENSE_GROUPS, PROJECT_URL } from '$lib/licenses';
+	import { displayIcon, needsIconConsent, remoteIconsAllowed, setRemoteIcons } from '$lib/webext';
 	import { isExtension } from '$lib/storage';
 	import { availableSearchEngines, webUrlOrNull } from '$lib/search';
 	import { MAX_BACKUP_SIZE, validateBackup } from '$lib/validation';
@@ -32,6 +33,7 @@
 	let editTitle = '';
 	let editUrl = '';
 	let bookmarkFolders = [];
+	let foldersLoaded = false;
 	$: engines = $settings.ready ? availableSearchEngines() : ['bing'];
 	$: selectedEngine = engines.includes($settings.searchEngine) ? $settings.searchEngine : 'bing';
 
@@ -42,6 +44,7 @@
 
 	async function loadBookmarkFolders() {
 		bookmarkFolders = await bookmarkDock.listFolders();
+		foldersLoaded = true;
 	}
 
 	async function handleBookmarkFolderChange(value) {
@@ -374,6 +377,20 @@
 						/>
 					</div>
 
+					{#if needsIconConsent}
+						<label class="mb-6 flex items-center justify-between gap-4">
+							<span>
+								<span class="block text-sm text-white/80">{$_('settings.qaRemoteIcons')}</span>
+								<span class="mt-1 block text-xs text-white/60">{$_('settings.qaRemoteIconsHint')}</span>
+							</span>
+							<input type="checkbox" class="toggle toggle-primary" checked={$remoteIconsAllowed}
+								onchange={(event) => {
+									const enabled = event.currentTarget.checked;
+									event.currentTarget.checked = $remoteIconsAllowed;
+									runAction(() => setRemoteIcons(enabled));
+								}} />
+						</label>
+					{/if}
 					{#if $settings.quickAccessMode === 'bookmark'}
 						<!-- 书签模式：选择来源文件夹（仅其直接子书签，不递归子文件夹） -->
 						<div class="mb-6">
@@ -385,6 +402,9 @@
 								onchange={(e) => { const value = e.currentTarget.value; runAction(() => handleBookmarkFolderChange(value)); }}
 							>
 								<option value="">{$_('settings.qaBookmarkFolderPlaceholder')}</option>
+								{#if foldersLoaded && $settings.bookmarkFolderId && !bookmarkFolders.some((folder) => folder.id === $settings.bookmarkFolderId)}
+									<option disabled value={$settings.bookmarkFolderId}>{$_('settings.qaBookmarkMissing')}</option>
+								{/if}
 								{#each bookmarkFolders as bf (bf.id)}
 									<option value={bf.id}>{bf.path}</option>
 								{/each}
@@ -452,7 +472,7 @@
 													<line x1="4" y1="16" x2="20" y2="16"></line>
 												</svg>
 											</button>
-											{#if item.icon}
+											{#if displayIcon(item.icon, $remoteIconsAllowed)}
 												<img src={item.icon} alt="" class="w-6 h-6 rounded" onerror={(e) => (e.currentTarget.style.visibility = 'hidden')} />
 											{/if}
 											<div class="flex-1 min-w-0 overflow-hidden">

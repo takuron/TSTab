@@ -37,7 +37,8 @@ export function environment(initial = {}, options = {}) {
 			onChanged: { addListener(fn) { listeners.add(fn); }, removeListener(fn) { listeners.delete(fn); } }
 		}, bookmarks: { getTree(done) { done(structuredClone(options.bookmarks ?? [])); } } };
 		if (options.search) chrome.search = { query: options.search };
-		const context = createContext({ chrome, navigator: { locks }, crypto: webcrypto, URL, URLSearchParams,
+		const context = createContext({ chrome, browser: options.firefox,
+			location: options.firefox ? { protocol: 'moz-extension:' } : undefined, navigator: { locks }, crypto: webcrypto, URL, URLSearchParams,
 			AbortController, requestIdleCallback: options.requestIdleCallback, setTimeout: options.setTimeout ?? setTimeout, clearTimeout, queueMicrotask,
 			fetch: (...args) => env.fetch(...args), console: { error() {} } });
 		const modules = new Map();

@@ -221,3 +221,70 @@ test('浏览器英文地区变体归一化，固定语言不受浏览器设置�
 		assert.equal(resolve('en-US'), 'en-US');
 	}
 });
+
+test('Chromium 数字与 Firefox GUID 书签目录均能保存、重新加载及往返备份', async () => {
+	const env = environment();
+	const { stores } = env.context();
+	await stores.settings.load();
+	for (const id of ['1', 'toolbar_____', 'Ab-9_cdEF123', null]) {
+		await stores.settings.save({ bookmarkFolderId: id });
+		const page = env.context().stores;
+		await page.settings.load();
+		assert.equal(get(page.settings).bookmarkFolderId, id);
+		const backup = await page.exportBackup();
+		await page.settings.save({ bookmarkFolderId: null });
+		await page.importBackup(backup);
+		assert.equal(env.db.bookmarkFolderId, id);
+	}
+	for (const id of ['', 1, '../bad', 'a b', 'x'.repeat(129)]) {
+		await assert.rejects(stores.settings.save({ bookmarkFolderId: id }));
+		await assert.rejects(stores.importBackup({ version: '1.0', config: { bookmarkFolderId: id } }));
+	}
+});
+
+test('Firefox 采用原生 Promise 搜索及弹窗接口，拒绝、授权与撤销均同步图标状态', async () => {
+	const events = new Set();
+	const event = { addListener(fn) { events.add(fn); }, removeListener(fn) { events.delete(fn); } };
+	let grants, query, approve = false;
+	const firefox = {
+		search: { async query(input) { query = input.text; } },
+		tabs: { async query() { return [{ title: 'Active' }]; } },
+		permissions: {
+			onAdded: event, onRemoved: event,
+			async getAll() { return { data_collection: grants }; },
+			async request(details) {
+				if (!approve) return false;
+				grants = details.data_collection;
+				events.forEach((fn) => fn());
+				return true;
+			},
+			async remove() { grants = []; events.forEach((fn) => fn()); return true; }
+		}
+	};
+	const env = environment({}, { firefox });
+	const { load } = env.context();
+	const api = load('src/lib/webext.ts');
+	assert.equal((await api.activeTab()).title, 'Active');
+	assert.equal(await load('src/lib/search.ts').submitSearch('term', 'default'), null);
+	assert.equal(query, 'term');
+	const states = [];
+	const stop = api.remoteIconsAllowed.subscribe((value) => states.push(value));
+	await api.setRemoteIcons(true);
+	await env.drain();
+	assert.deepEqual(states, [false]);
+	approve = true;
+	await api.setRemoteIcons(true);
+	await env.drain();
+	assert.deepEqual([...grants].sort(), ['bookmarksInfo', 'browsingActivity']);
+	await api.setRemoteIcons(false);
+	await env.drain();
+	assert.deepEqual(states, [false, true, false]);
+	stop();
+	assert.equal(events.size, 0);
+	for (const url of ['https://a.example/icon', 'http://a.example/icon']) {
+		assert.equal(api.displayIcon(url, false), '');
+		assert.equal(api.displayIcon(url, true), url);
+	}
+	for (const url of ['icons/qa/github.svg', 'data:image/png;base64,AAAA']) assert.equal(api.displayIcon(url, false), url);
+	assert.equal(get(environment().context().load('src/lib/webext.ts').remoteIconsAllowed), true);
+});

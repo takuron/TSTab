@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs';
+import { cpSync, rmSync, readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs';
 import { dirname, resolve, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateExtensionLocales } from './extension-locales.mjs';
@@ -9,8 +9,7 @@ const buildDir = resolve(root, 'build');
 
 const manifest = JSON.parse(readFileSync(resolve(staticDir, 'manifest.json'), 'utf8'));
 
-// 检查最终产物中确实包含商店需要的原生语言目录与清单引用。
-validateExtensionLocales(buildDir);
+if (manifest.browser_specific_settings) throw new Error('共享清单不能包含 Firefox 专属字段');
 
 // 与 svelte.config.js 的 kit.appDir 保持一致（_locales 是原生本地化特例）。
 const APP_DIR = 'app';
@@ -71,3 +70,25 @@ manifest.content_security_policy = {
 
 writeFileSync(resolve(buildDir, 'manifest.json'), JSON.stringify(manifest, null, '\t'));
 console.log('[patch-manifest] externalized inline scripts in', htmlFiles.length, 'html file(s).');
+validateExtensionLocales(buildDir);
+
+// 只编译一次。清理上次构建的带哈希文件，再复制已外部化启动脚本的完整产物。
+const firefoxDir = resolve(root, 'build-firefox');
+rmSync(firefoxDir, { recursive: true, force: true });
+cpSync(buildDir, firefoxDir, { recursive: true });
+const firefoxManifest = {
+	...manifest,
+	browser_specific_settings: {
+		gecko: {
+			id: 'tstab@takuron',
+			strict_min_version: '140.0',
+			data_collection_permissions: {
+				required: ['none'],
+				optional: ['browsingActivity', 'bookmarksInfo']
+			}
+		}
+	}
+};
+writeFileSync(resolve(firefoxDir, 'manifest.json'), JSON.stringify(firefoxManifest, null, '\t'));
+validateExtensionLocales(firefoxDir);
+console.log('[patch-manifest] Chromium: build/ | Firefox: build-firefox/');

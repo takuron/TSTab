@@ -86,8 +86,10 @@
 ### 3.6 验证与构建纪律
 
 *   **规则 1：** 每次编码任务完成后必须运行 `pnpm run check`，并修复所有由本次改动引入的错误。
-*   **规则 2：** 扩展产物必须且只能通过 `pnpm run build` 生成（它会自动执行 `scripts/patch-manifest.mjs` 外部化启动脚本并补写 MV3 CSP）。**禁止**手改 `build/` 目录下的任何文件，也禁止绕过构建脚本直接产出扩展。
+*   **规则 2：** 扩展产物必须且只能通过 `pnpm run build` 生成（它会自动执行 `scripts/patch-manifest.mjs` 外部化启动脚本并补写 MV3 CSP）。**禁止**手改 `build/` 或 `build-firefox/` 目录下的任何文件，也禁止绕过构建脚本直接产出扩展。
 *   **规则 3：** 所有用户数据必须仅存于本地（`chrome.storage`，开发环境降级 `localStorage`），不得引入任何远端上报或第三方分析。
+
+双平台维护：Chromium 与桌面 Firefox 共用代码和版本。平台差异集中在 `src/lib/webext.ts` 及构建脚本。涉及浏览器 API 的变更应在构建后运行 `pnpm run test:browser` 和 `pnpm run test:firefox`。
 
 ### 3.7 国际化（i18n）规范
 

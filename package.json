@@ -11,7 +11,8 @@
 		"check": "svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-check --tsconfig ./tsconfig.json --watch",
 		"test": "node tests/regressions.test.mjs && node tests/i18n.test.mjs",
-		"test:browser": "node tests/browser-smoke.mjs"
+		"test:browser": "node tests/browser-smoke.mjs",
+		"test:firefox": "python3 tests/firefox-smoke.py"
 	},
 	"devDependencies": {
 		"@sveltejs/adapter-static": "^3.0.8",

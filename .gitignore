@@ -1,6 +1,7 @@
 node_modules
 /.svelte-kit
 /build
+/build-firefox
 package-lock.json
 .DS_Store
 *.local

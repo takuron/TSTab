@@ -30,7 +30,8 @@ const validators: Record<keyof Settings, (value: unknown) => boolean> = {
 	copyProtection: (v) => typeof v === 'boolean',
 	quickAccessPosition: (v) => v === 'top' || v === 'bottom',
 	quickAccessMode: (v) => v === 'manual' || v === 'bookmark',
-	bookmarkFolderId: (v) => v === null || (text(v, 128) && /^\d+$/.test(v)),
+	// Chromium 使用数字，Firefox 使用包含字母、数字、连字符和下划线的 GUID。
+	bookmarkFolderId: (v) => v === null || (text(v, 128) && /^[A-Za-z0-9_-]+$/.test(v)),
 	usePresetIcons: (v) => typeof v === 'boolean',
 	locale: (v) => ['browser', 'zh-CN', 'en-US'].includes(v as string)
 };

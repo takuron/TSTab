@@ -2,7 +2,7 @@
 
 ## 1 项目与模块边界
 
-TSTab 是 SvelteKit adapter-static 全预渲染的 Chrome/Edge MV3 新标签页扩展，使用 Svelte 5、Tailwind CSS v4、DaisyUI 5 dark 主题。界面参考 Snow，项目采用 GPL v3。
+TSTab 是 SvelteKit adapter-static 全预渲染的 Chrome/Edge 和桌面 Firefox MV3 新标签页扩展，使用 Svelte 5、Tailwind CSS v4、DaisyUI 5 dark 主题。界面参考 Snow，项目采用 GPL v3。
 
 依赖方向：`routes → components → stores → storage / validation / search → config / types`。组件不直接访问 `chrome.storage`；展示组件使用经典 Svelte store 与 `export let`，DOM 行为只放在组件内。
 
@@ -12,7 +12,8 @@ TSTab 是 SvelteKit adapter-static 全预渲染的 Chrome/Edge MV3 新标签页�
 | --- | --- |
 | `src/lib/config.ts` | 默认设置、存储键、内置搜索引擎（`SEARCH_ENGINES` 与 `SearchEngine` 类型）、缓存与图片限制 |
 | `src/lib/types.ts` | Settings、QuickAccessItem、QuoteCache 等共享类型 |
-| `src/lib/storage.ts` | Chrome 本地存储、开发环境 localStorage、Web Locks 与变更监听 |
+| `src/lib/webext.ts` | 默认搜索、活动标签页、Firefox 远程图标授权与显示过滤 |
+| `src/lib/storage.ts` | 扩展本地存储、开发环境 localStorage、Web Locks 与变更监听 |
 | `src/lib/validation.ts` | 设置、URL/图片来源、快捷访问、缓存与配置备份校验；`searchEngine` 取值与内置引擎清单同步 |
 | `src/lib/controls.ts` | 表单控件 action，在保存失败时主动恢复已保存值 |
 | `src/lib/search.ts` | HTTP(S) URL 校验、搜索输入识别、默认搜索 API 检测与兼容回退 |
@@ -36,7 +37,7 @@ TSTab 是 SvelteKit adapter-static 全预渲染的 Chrome/Edge MV3 新标签页�
 
 ## 3 存储与并发
 
-`isExtension()` 判断 `chrome.storage.local` 是否可用；Chrome/Edge 使用 `chrome.storage.local`，本地开发使用 localStorage 的 `tstab:local` JSON 快照，兼容读取旧的逐键数据。单快照写入确保开发环境配额失败时不产生半份配置。
+`isExtension()` 判断 `chrome.storage.local` 是否可用；Chrome/Edge 与 Firefox 使用 `chrome.storage.local`，本地开发使用 localStorage 的 `tstab:local` JSON 快照，兼容读取旧的逐键数据。单快照写入确保开发环境配额失败时不产生半份配置。
 
 所有写入，以及涉及旧数据的读取—修改—写入，使用同一个同源 Web Lock：`tstab:storage`。锁作用于同一扩展的所有页面，popup 和新标签页共享。生产扩展及 localhost 均支持该 API；不支持 Web Locks 的环境不会使用不安全的无锁写入。
 
@@ -82,6 +83,13 @@ TSTab 是 SvelteKit adapter-static 全预渲染的 Chrome/Edge MV3 新标签页�
 - 运行时脚本与语言包全部本地打包；运行时依赖包含 Svelte 和 svelte-i18n 及其传递依赖。
 - 一言使用 HTTPS JSON API；URL 背景、未命中预置图标的 favicon 会请求相应第三方。没有第三方分析或远端上报。
 - 初始化设置时检测 `chrome.search.query` 是否存在，无需发送测试查询。缺少有效的搜索设置时，支持该 API 的浏览器保存「默认」，其他环境保存 Bing。已有有效设置和备份中的搜索设置原样保留。选中「默认」时通过该 API 使用浏览器当前配置的搜索引擎，API 缺失时回退至 Bing。用户手动选择的引擎保存在本机，之后直接使用该引擎的查询地址。输入网址直接打开；API 执行失败显示操作错误。
+
+### 双平台约定
+
+- `pnpm run build` 完成 Chromium 的 CSP 和脚本处理后，复制到 `build-firefox/`，仅额外写入 `browser_specific_settings.gecko`。运行时代码和静态资源相同，两个目录独立校验原生语言包。Firefox 最低桌面版本 140，对应内置数据授权机制。
+- Firefox 扩展页使用 `browser.search.query` 和 `browser.tabs.query` 的 Promise 接口，Chromium 使用原有 `chrome` 接口。书签和存储继续共用回调实现。书签文件夹 ID 是不透明字符串，数字 ID 和 Firefox GUID 均可保存及导入。找不到对应目录时在设置中提示重新选择。
+- Firefox 对远程图标使用可选的 `browsingActivity` 和 `bookmarksInfo` 授权。仅当两者均获准，Dock、设置和弹窗才显示远程图标。授权由 Firefox 保存，响应权限变化，读取失败或尚未完成时仅显示内置图标、图片数据或占位图。备份不含授权状态。Chromium 沿用原有逻辑。
+- `tests/firefox-smoke.py` 使用 Marionette 验证最终 Firefox 构建，和 Chromium 测试共用同一次构建。
 
 ## 8 样式与可访问性
 

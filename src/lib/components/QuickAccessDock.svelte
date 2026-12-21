@@ -1,6 +1,7 @@
 <script>
 	// 快捷访问 Dock：稳定 ID 渲染，支持顶部/底部位置。
 	import { _ } from 'svelte-i18n';
+	import { displayIcon, remoteIconsAllowed } from '$lib/webext';
 	import { presetIconFor } from '$lib/dockIcons';
 	import { bookmarkDock, quickAccess, runAction, settings } from '$lib/stores';
 
@@ -27,7 +28,7 @@
 	// 命中预置域名表且设置开启时则默认替换为本地 dashboard-icons，否则用站点 favicon。
 	$: items = ($settings.quickAccessMode === 'bookmark' ? $bookmarkDock.items : $quickAccess).map((it) => ({
 		...it,
-		icon: $settings.usePresetIcons ? presetIconFor(it.url) ?? it.icon : it.icon
+		icon: displayIcon($settings.usePresetIcons ? presetIconFor(it.url) ?? it.icon : it.icon, $remoteIconsAllowed)
 	}));
 </script>
 

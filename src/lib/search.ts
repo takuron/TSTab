@@ -1,11 +1,12 @@
 import { SEARCH_ENGINES, type SearchEngine } from './config';
+import { searchApi } from './webext';
 
 /**
  * 检测浏览器默认搜索 API，不发起试探请求。
  * @returns 浏览器是否提供默认搜索 API
  */
 export function supportsDefaultSearch(): boolean {
-	return typeof chrome !== 'undefined' && typeof chrome.search?.query === 'function';
+	return typeof searchApi?.query === 'function';
 }
 
 /**
@@ -70,8 +71,8 @@ export function buildSearchUrl(query: string, engine: string): string {
 export async function submitSearch(query: string, engine: SearchEngine): Promise<string | null> {
 	const url = normalizeUrlOrNull(query);
 	if (url) return url;
-	if (engine !== 'default' || !supportsDefaultSearch()) return buildSearchUrl(query, engine);
+	if (engine !== 'default' || typeof searchApi?.query !== 'function') return buildSearchUrl(query, engine);
 
-	await chrome.search.query({ text: query, disposition: 'CURRENT_TAB' });
+	await searchApi.query({ text: query, disposition: 'CURRENT_TAB' });
 	return null;
 }

@@ -22,7 +22,7 @@
 - [Tailwind CSS v4](https://tailwindcss.com/)（通过 `@tailwindcss/vite`）
 - [DaisyUI 5](https://daisyui.com/)
 - `@sveltejs/adapter-static`（静态站点 / 扩展构建）
-- Chrome Extensions MV3 API（`storage` / `activeTab` / `bookmarks` / `search`）
+- Chromium / Firefox WebExtensions MV3 API（`storage` / `activeTab` / `bookmarks` / `search`）
 
 ## 📁 目录结构
 
@@ -65,7 +65,7 @@ pnpm run dev
 pnpm run build
 ```
 
-产物输出到 `build/` 目录，其中包含 `manifest.json`、`newtab.html`、`popup.html` 及静态资源。
+Chrome 和 Edge 产物输出到 `build/`，桌面 Firefox 140+ 产物输出到 `build-firefox/`，其中包含 `manifest.json`、`newtab.html`、`popup.html` 及静态资源。
 
 ### 加载到浏览器（开发者模式）
 
@@ -73,6 +73,8 @@ pnpm run build
 2. 开启右上角「开发者模式」
 3. 点击「加载已解压的扩展程序」，选择 `build/` 目录
 4. 打开新标签页即可看到新界面；点击工具栏扩展图标可使用「添加到快捷访问」弹窗
+
+Firefox 打开 `about:debugging#/runtime/this-firefox`，点击「临时载入附加组件」，选择 `build-firefox/manifest.json`。首次打开新标签页时确认保留更改。临时扩展会在退出浏览器时移除。远程站点图标默认关闭，可在快捷访问设置中授权；导入其他浏览器的备份后，请检查书签文件夹选择。
 
 > 默认背景图 `images/kevin-jiner-g-6gKgRC30k-unsplash/` 来自 [Kévin JINER](https://unsplash.com/photos/a-snow-covered-mountain-with-a-clear-blue-sky-g-6gKgRC30k)（[Unsplash](https://unsplash.com/)）。站点预置图标来自 [dashboard-icons](https://github.com/homarr-labs/dashboard-icons)（Apache-2.0）；界面参考 Snow。项目采用 GPL v3，素材按各自许可证使用（见设置中的来源清单与仓库根目录 `LICENSE`）。
 
@@ -85,7 +87,9 @@ SvelteKit 预渲染页面的启动脚本由 `scripts/patch-manifest.mjs` 外部�
 ```bash
 pnpm run test   # 搜索、配置校验、存储并发、失败恢复、一言缓存回归
 pnpm run check # 类型与组件诊断
-pnpm run build # 生成最终扩展产物
+pnpm run build # 同时生成两份扩展
+pnpm run test:browser # Chromium 回归
+pnpm run test:firefox # Firefox 回归
 ```
 
 配置导入兼容旧版 1.0 JSON，严格校验内容与大小。快捷访问使用稳定 ID，同一扩展的多个页面通过 Web Locks 与存储事件保持一致。本地开发请使用 localhost，以启用 Web Locks 所需的安全上下文。
