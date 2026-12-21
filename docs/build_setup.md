@@ -42,6 +42,12 @@ Chrome 和 Edge 产物输出到 `build/`，桌面 Firefox 140+ 产物输出到 `
 
 **必须通过此命令构建**：它会自动执行 `scripts/patch-manifest.mjs`，将 SvelteKit 预渲染页面的内联脚本外部化到 `app/bootstrap/` 并写入 MV3 CSP（详见 `docs/architecture.md` 第 6 节）。注意：Chrome 扩展不允许一般资源使用 `_` 开头的文件/目录名（原生 `_locales` 等保留目录除外），因此产物目录为 `app/`（由 `svelte.config.js` 的 `kit.appDir` 控制），禁止手改 `build/` 目录下的文件。
 
+### 商店发行归档
+
+完成构建和回归测试后，从项目根目录运行 `python3 scripts/package-release.py --store chrome`。将目标替换为 `edge` 或 `firefox` 可生成相应商店的 ZIP。默认目录为 `release-materials/<版本>/<商店>/`，已有文件拒绝覆盖；另存时使用 `--output-dir`。每个目标均生成扩展 ZIP、源码 ZIP、SHA-256 校验清单和发行记录。
+
+Chrome 额外生成 `TSTab-<版本>-chrome.crx`。启用经过验证的 CRX 上传后，用这个文件更新商店。需要 OpenSSL、Chromium（可设置 `CHROMIUM_PATH`）和本地私钥 `release-materials/crx-signing/TSTab-private.pem`。脚本先核对公钥指纹，再调用 Chromium 签名、验签并逐文件核对内容。私钥不随源码分发，普通构建、Edge 和 Firefox 打包无需私钥。
+
 ## 5 加载到浏览器（开发者模式）
 
 1. 打开扩展管理页：Chrome `chrome://extensions/` / Edge `edge://extensions/`
