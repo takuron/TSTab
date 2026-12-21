@@ -1,4 +1,4 @@
-import { DEFAULT_CONFIG, MAX_IMAGE_SIZE, SEARCH_ENGINES, STORAGE_KEYS } from './config';
+import { DEFAULT_CONFIG, MAX_IMAGE_SIZE, PRESET_ICON_PATH, SEARCH_ENGINES, STORAGE_KEYS } from './config';
 import { supportsDefaultSearch, webUrlOrNull } from './search';
 import type { Hitokoto, QuickAccessItem, QuoteCache, Settings } from './types';
 
@@ -17,7 +17,7 @@ const timestamp = (value: unknown): value is number => typeof value === 'number'
  */
 export function isImageSource(value: unknown): value is string {
 	return text(value, MAX_DATA_IMAGE) && (value === '' || value === DEFAULT_CONFIG.backgroundImage ||
-		/^icons\/qa\/[a-z0-9-]+\.svg$/.test(value) || webUrlOrNull(value) !== null ||
+		PRESET_ICON_PATH.test(value) || webUrlOrNull(value) !== null ||
 		/^data:image\/(?:png|jpeg|gif|webp|bmp|avif|svg\+xml|x-icon|vnd\.microsoft\.icon);base64,[A-Za-z0-9+/]*={0,2}$/.test(value));
 }
 

@@ -79,11 +79,22 @@ def verify(client):
     assert js('return browser.permissions.contains(arguments[0])',
               {'data_collection': gecko['data_collection_permissions']['optional']}) is False
 
-    # 临时配置中创建一个真实文件夹和两条同址书签，确认 GUID 选择与持久化。
+    # 同时覆盖两条同址书签和一条命中预置图标的书签。
     folder = js("return browser.bookmarks.create({title:'TSTab test'})")
     js("""return Promise.all(['First', 'Second'].map(title => browser.bookmarks.create({
         parentId: arguments[0], title, url: 'https://tstab.invalid/'
     })))""", folder['id'])
+    js("return browser.bookmarks.create({parentId: arguments[0], title:'GitHub', url:'https://github.com/'})", folder['id'])
+
+    def check_icons():
+        wait("""document.querySelectorAll('nav a[href="https://tstab.invalid/"]').length === 2""")
+        # 等待实际解码，避免仅凭 img 节点误判图标加载成功。
+        wait("""document.querySelector('nav a[href="https://github.com/"] img')?.naturalWidth > 0""")
+        assert js("""return document.querySelector('nav a[href="https://github.com/"] img').currentSrc
+            === browser.runtime.getURL('icons/qa/github.svg')""")
+        assert not js("""return document.querySelector('nav a[href="https://tstab.invalid/"] img')""")
+        assert not js("return performance.getEntriesByType('resource').some(r => r.name.startsWith('https://tstab.invalid/'))")
+
     js("document.querySelector('[data-settings]').click()")
     wait("document.querySelector('dialog[open] input[value=bookmark]')")
     js("document.querySelector('input[value=bookmark]').click()")
@@ -91,14 +102,13 @@ def verify(client):
     js("""const select = document.querySelector('option[value="toolbar_____"]').parentElement;
         select.value = arguments[0];
         select.dispatchEvent(new Event('change', {bubbles:true}))""", folder['id'])
-    wait("document.querySelectorAll('nav a[href=\"https://tstab.invalid/\"]').length === 2")
+    check_icons()
     # 界面会先乐观更新，独立等待持久化事务完成。
     wait(f"browser.storage.local.get('bookmarkFolderId').then(v => v.bookmarkFolderId === {json.dumps(folder['id'])})")
-    assert not js("return document.querySelector('nav img, dialog [role=alert]')")
+    assert not js("return document.querySelector('dialog [role=alert]')")
 
     client.new_tab()
-    wait("document.querySelectorAll('nav a').length === 2")
-    assert not js("return document.querySelector('nav img')")
+    check_icons()
     js("return browser.storage.local.set({locale:'en-US',quickAccessPosition:'top'})")
     client.call('WebDriver:SwitchToWindow', handle=first)
     wait("document.querySelector('#qa-position').value === 'top'")

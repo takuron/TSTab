@@ -51,6 +51,9 @@ export const DEFAULT_CONFIG = {
 export const CACHE_EXPIRY = 60 * 60 * 1000;
 /** 本地背景图片大小上限（字节）。 */
 export const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+/** 内置站点图标路径，兼容根路径和备份中的相对路径，仅允许单层 SVG 文件名。 */
+export const PRESET_ICON_PATH = /^\/?icons\/qa\/[a-z0-9-]+\.svg$/;
+
 /** 常见图片后缀。 */
 export const IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.svg'];
 /** 常见图片服务名称。 */

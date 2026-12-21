@@ -10,7 +10,7 @@ TSTab 是 SvelteKit adapter-static 全预渲染的 Chrome/Edge 和桌面 Firefox
 
 | 文件 | 职责 |
 | --- | --- |
-| `src/lib/config.ts` | 默认设置、存储键、内置搜索引擎（`SEARCH_ENGINES` 与 `SearchEngine` 类型）、缓存与图片限制 |
+| `src/lib/config.ts` | 默认设置、存储键、预置图标路径规则（`PRESET_ICON_PATH`）、内置搜索引擎（`SEARCH_ENGINES` 与 `SearchEngine` 类型）、缓存与图片限制 |
 | `src/lib/types.ts` | Settings、QuickAccessItem、QuoteCache 等共享类型 |
 | `src/lib/webext.ts` | 默认搜索、活动标签页、Firefox 远程图标授权与显示过滤 |
 | `src/lib/storage.ts` | 扩展本地存储、开发环境 localStorage、Web Locks 与变更监听 |

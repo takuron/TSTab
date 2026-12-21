@@ -285,6 +285,23 @@ test('Firefox 采用原生 Promise 搜索及弹窗接口，拒绝、授权与撤
 		assert.equal(api.displayIcon(url, false), '');
 		assert.equal(api.displayIcon(url, true), url);
 	}
-	for (const url of ['icons/qa/github.svg', 'data:image/png;base64,AAAA']) assert.equal(api.displayIcon(url, false), url);
+	assert.equal(api.displayIcon('data:image/png;base64,AAAA', false), 'data:image/png;base64,AAAA');
 	assert.equal(get(environment().context().load('src/lib/webext.ts').remoteIconsAllowed), true);
+});
+
+test('未授权远程图标时保留真实预置图标和旧版相对路径，校验拒绝异常路径', () => {
+	const { load } = environment().context();
+	const { presetIconFor } = load('src/lib/dockIcons.ts');
+	const { displayIcon } = load('src/lib/webext.ts');
+	const { isImageSource } = load('src/lib/validation.ts');
+	const icon = presetIconFor('https://github.com/');
+	assert.equal(icon, '/icons/qa/github.svg');
+	for (const path of [icon, 'icons/qa/github.svg']) {
+		assert.equal(displayIcon(path, false), path);
+		assert.equal(isImageSource(path), true);
+	}
+	for (const path of ['//icons/qa/github.svg', 'icons/qa/../github.svg', '/icons/qa/github.svg?x', 'icons/qa/site.png']) {
+		assert.equal(displayIcon(path, false), '');
+		assert.equal(isImageSource(path), false);
+	}
 });

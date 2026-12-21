@@ -1,4 +1,5 @@
 import { readable } from 'svelte/store';
+import { PRESET_ICON_PATH } from './config';
 
 // Firefox 的 Promise 接口与 Chromium 的回调接口可以并存。只在扩展页取原生对象。
 type DataPermissions = { data_collection: string[] };
@@ -76,5 +77,5 @@ export async function setRemoteIcons(enabled: boolean): Promise<void> {
  * @returns 可显示的地址，空串表示使用占位图
  */
 export function displayIcon(icon: string, allowed: boolean): string {
-	return allowed || icon.startsWith('icons/qa/') || icon.startsWith('data:image/') ? icon : '';
+	return allowed || PRESET_ICON_PATH.test(icon) || icon.startsWith('data:image/') ? icon : '';
 }
