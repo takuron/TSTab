@@ -38,7 +38,7 @@ export function environment(initial = {}, options = {}) {
 		}, bookmarks: { getTree(done) { done(structuredClone(options.bookmarks ?? [])); } } };
 		if (options.search) chrome.search = { query: options.search };
 		const context = createContext({ chrome, navigator: { locks }, crypto: webcrypto, URL, URLSearchParams,
-			AbortController, setTimeout: options.setTimeout ?? setTimeout, clearTimeout, queueMicrotask,
+			AbortController, requestIdleCallback: options.requestIdleCallback, setTimeout: options.setTimeout ?? setTimeout, clearTimeout, queueMicrotask,
 			fetch: (...args) => env.fetch(...args), console: { error() {} } });
 		const modules = new Map();
 		function load(file) {

@@ -39,7 +39,8 @@ function externalizeInlineScripts(file) {
 		writeFileSync(outFile, body, 'utf8');
 		// 保留原属性（如 type/id），插入 src 引用
 		const original = m[0];
-		const replacement = `${indent}<script src="/${APP_DIR}/bootstrap/${outName}"${attrs}></script>`;
+		// 按文档顺序在预填充脚本之后接管，解析 HTML 时并行读取启动文件。
+		const replacement = `${indent}<script defer src="/${APP_DIR}/bootstrap/${outName}"${attrs}></script>`;
 		out = out.replace(original, replacement);
 	}
 	writeFileSync(file, out, 'utf8');

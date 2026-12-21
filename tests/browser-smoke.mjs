@@ -80,7 +80,7 @@ async function reloadWallpaper() {
 	a.requests.length = 0;
 	({ loaderId } = await a.send('Page.navigate', { url: base + '/newtab.html' }));
 	await new Promise(resolve => setTimeout(resolve, 100));
-	await a.until(`performance.timeOrigin !== ${origin} && ${wallpaper}?.includes('bg_medium.')`);
+	await a.until(`performance.timeOrigin !== ${origin} && ${wallpaper}?.includes('bg_medium.') && document.querySelector('picture img').naturalWidth > 0`);
 }
 await reloadWallpaper();
 const first = await a.eval(wallpaper);
@@ -167,6 +167,61 @@ console.log('medium decode (ms)', await a.eval(`(async () => {
 // 等待首次迁移写入完成，避免测试数据与初始化的默认设置互相覆盖。
 await a.until("chrome.storage.local.get(['locale','quickAccess']).then(value=>value.locale==='browser' && Array.isArray(value.quickAccess))");
 assert.equal(await a.eval("chrome.storage.local.get('searchEngine').then(value => value.searchEngine)"), 'default');
+// 在 SvelteKit 之前提交搜索，故意占用存储锁来验证首屏独立性和接管。
+await a.eval("navigator.locks.request('tstab:storage', () => new Promise(resolve => window.releaseSettings = resolve)); true");
+await a.until("typeof window.releaseSettings === 'function'");
+const startup = await page('about:blank');
+await startup.send('Page.enable');
+await startup.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
+await startup.send('Page.addScriptToEvaluateOnNewDocument', { source: `
+	window.queries = [];
+	chrome.search.query = async ({ text }) => { queries.push(text); };
+	document.addEventListener('load', event => {
+		if (!event.target.src?.endsWith('/first-paint.js')) return;
+		const form = document.querySelector('[data-search]');
+		const input = form.querySelector('input');
+		window.initial = {
+			clock: Array.from(document.querySelectorAll('[data-prefill]'), node => node.textContent),
+			y: form.getBoundingClientRect().y, input
+		};
+		input.value = 'early search';
+		input.setSelectionRange(2, 4);
+		form.requestSubmit();
+	}, true);
+` });
+await startup.send('Page.navigate', { url: base + '/newtab.html' });
+await startup.until("window.initial && document.querySelector('[data-search]').onsubmit === null");
+const early = await startup.eval("initial.clock");
+assert.match(early[0], /^\d{2}:\d{2}$/);
+assert.ok(early[1].length > 0);
+assert.ok(await startup.eval("document.querySelector('select:disabled') && !document.querySelector('picture,nav') && queries.length === 0"));
+await a.eval('releaseSettings()');
+await startup.until("document.querySelector('select:enabled') && queries.length");
+assert.deepEqual(await startup.eval('queries'), ['early search']);
+assert.ok(await startup.eval("initial.input === document.querySelector('form input') && initial.input.selectionStart === 2 && initial.input.selectionEnd === 4"));
+assert.equal(await startup.eval("document.querySelector('form').getBoundingClientRect().y - initial.y"), 0);
+await startup.eval("initial.input.value = 'second search'; initial.input.form.requestSubmit()");
+await startup.until("queries.length === 2");
+assert.deepEqual(await startup.eval('queries'), ['early search', 'second search']);
+assert.deepEqual(startup.errors, []);
+// 对照 c517df6 的截图，确保断点两侧的字号、间距和 DaisyUI 毛玻璃不被启动优化改写。
+for (const [width, height, fontSize, offset] of [[900, 720, 64, 156], [1024, 640, 96, 192]]) {
+	await startup.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+	const layout = await startup.eval(`(() => {
+		const form = document.querySelector('[data-search]');
+		const rect = form.getBoundingClientRect();
+		return {
+			fontSize: getComputedStyle(document.querySelector('[data-prefill]')).fontSize,
+			offset: Math.round(rect.y - innerHeight * 0.21),
+			width: rect.width, height: rect.height,
+			blur: getComputedStyle(form.firstElementChild).backdropFilter
+		};
+	})()`);
+	assert.deepEqual(layout, { fontSize: fontSize + 'px', offset, width: 600, height: 64, blur: 'blur(40px)' });
+}
+await startup.send('Page.close');
+await a.send('Page.bringToFront');
+
 await a.eval("navigator.locks.request('tstab:storage',()=>chrome.storage.local.set({quoteEnabled:false,locale:'en-US',quickAccess:[{id:'a',title:'Alpha',url:'https://github.com/',icon:'',addedAt:1},{id:'b',title:'Beta',url:'https://google.com/',icon:'',addedAt:1}]}))");
 await a.until("document.documentElement.lang==='en-US' && document.querySelectorAll('nav a').length===2");
 assert.equal(await a.eval('document.title'), 'New Tab');
@@ -239,6 +294,24 @@ assert.equal(await popup.eval("chrome.runtime.getManifest().action.default_title
 await popup.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: injection.identifier });
 await a.eval("chrome.storage.local.set({locale:'en-US'})");
 await a.until("document.documentElement.lang==='en-US'");
+// 窄窗口开启一言时，长列表只在 Dock 内滚动，不覆盖右侧操作按钮。
+await viewport(360, 640, 1);
+await a.eval(`chrome.storage.local.set({
+	quoteEnabled: true, quickAccessPosition: 'bottom',
+	quickAccess: Array.from({length: 20}, (_, i) => ({
+		id: String(i), title: 'GitHub ' + i, url: 'https://github.com/' + i, icon: '', addedAt: 1
+	}))
+})`);
+await a.until("document.querySelectorAll('nav a').length === 20 && document.querySelector('main p')");
+assert.ok(await a.eval(`(() => {
+	const nav = document.querySelector('nav');
+	const scroller = nav.querySelector('div');
+	return scroller.scrollWidth > scroller.clientWidth &&
+		nav.getBoundingClientRect().right < document.querySelector('[data-settings]').getBoundingClientRect().left &&
+		document.documentElement.scrollWidth === innerWidth &&
+		getComputedStyle(nav).backdropFilter !== 'none';
+})()`));
+await a.eval("chrome.storage.local.set({quoteEnabled:false})");
 await a.eval("chrome.storage.local.set({quickAccessMode:'bookmark',bookmarkFolderId:'1'})");
 await a.eval("Promise.all([chrome.bookmarks.create({parentId:'1',title:'Same 1',url:'https://github.com/'}),chrome.bookmarks.create({parentId:'1',title:'Same 2',url:'https://github.com/'})])");
 const previousTimeOrigin = await a.eval('performance.timeOrigin');
@@ -262,5 +335,5 @@ console.log('PASS: extension boot, native locale metadata, storage synchronizati
 	processHandle.kill('SIGTERM');
 	await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 2000))]);
 	if (processHandle.exitCode === null && processHandle.signalCode === null) { processHandle.kill('SIGKILL'); await exited; }
-	fs.rmSync(profile, { recursive: true, force: true });
+	fs.rmSync(profile, { recursive: true, force: true, maxRetries: 4 });
 }

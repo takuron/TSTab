@@ -286,13 +286,15 @@ function createQuoteStore() {
 		} finally { clearTimeout(timer); }
 	}
 
-	async function fillIdle(): Promise<void> {
+	async function fillIdle(revision: string): Promise<void> {
 		// 网络锁独立于存储锁，慢请求不会阻塞设置、导入或离线切换。
 		await navigator.locks.request('tstab:quote-network', { ifAvailable: true }, async (lock) => {
 			if (!lock) return;
 			const state = normalizeQuoteCache(await StorageManager.get(STORAGE_KEYS.QUOTE_CACHE));
+			// 空闲回调执行前可能已经清空或导入，过期任务不再发起网络请求。
+			if (!state || state.revision !== revision) return;
 			const currentSettings = normalizeSettings(await StorageManager.getMultiple(quoteSettingKeys));
-			if (!state || !currentSettings.quoteEnabled) return;
+			if (!currentSettings.quoteEnabled) return;
 			const idle = 1 - state.active;
 			if (state.initialized && state.slots[idle].data) return;
 			let entries: Hitokoto[];
@@ -322,7 +324,7 @@ function createQuoteStore() {
 	}
 
 	async function advance(manual: boolean): Promise<void> {
-		await StorageManager.transaction(async (storage) => {
+		const revision = await StorageManager.transaction(async (storage) => {
 			const raw = await storage.get(STORAGE_KEYS.QUOTE_CACHE);
 			const state = normalizeQuoteCache(raw) ?? emptyQuoteCache();
 			const slot = state.slots[state.active];
@@ -338,8 +340,12 @@ function createQuoteStore() {
 			// 先提交使用位置与展示时间，再更新界面；离线不影响这一步。
 			if (JSON.stringify(raw) !== JSON.stringify(state)) await storage.set(STORAGE_KEYS.QUOTE_CACHE, state);
 			activeData.set(state.slots[state.active].data);
+			return state.revision;
 		});
-		void runAction(fillIdle);
+		// 展示本地内容后再找空闲时间补充一言，写入仍走原有锁和版本校验。
+		const refill = () => void runAction(() => fillIdle(revision));
+		if (!manual && typeof requestIdleCallback === 'function') requestIdleCallback(refill, { timeout: 2000 });
+		else refill();
 	}
 
 	return {

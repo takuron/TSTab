@@ -153,6 +153,25 @@ test('离线刷新先保存使用位，再次打开仍展示已切换内容', as
 	await env.context().stores.quote.load(); await env.drain(); assert.equal(env.db.quoteCache.active, 1);
 });
 
+test('首次一言先展示本地缓存，空闲任务在清空之后失效', async () => {
+	let idle, requests = 0;
+	const state = cache();
+	state.slots[1].data = null;
+	const env = environment({ quoteEnabled: true, quoteCache: state }, {
+		requestIdleCallback(callback) { idle = callback; },
+		fetch: async () => { requests++; throw new Error('Offline'); }
+	});
+	const { quote } = env.context().stores;
+	await quote.load();
+	assert.equal(get(quote).text, 'A');
+	assert.equal(requests, 0);
+	await quote.clearCache();
+	idle();
+	await env.drain();
+	assert.equal(requests, 0);
+	assert.equal(env.db.quoteCache.initialized, false);
+});
+
 test('重复刷新合并网络请求，清空后旧响应不能重新写回缓存', async () => {
 	let release; const response = new Promise((resolve) => { release = resolve; }); let requests = 0;
 	const env = environment({ quoteEnabled: true, quoteCache: cache() }, { fetch: async () => { requests++; return response; } });

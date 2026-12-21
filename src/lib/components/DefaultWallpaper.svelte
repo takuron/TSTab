@@ -40,7 +40,9 @@
 			image.alt = '';
 			image.className = 'h-full w-full object-cover object-center';
 			image.fetchPriority = index === 0 ? 'high' : 'low';
+			// 最小图先进入文档，允许浏览器在数据到达时逐步绘制。高清图在文档外解码。
 			picture.append(image);
+			if (index === 0) container.replaceChildren(picture);
 
 			while (!disposed) {
 				try {
@@ -49,11 +51,15 @@
 					// 只移除失败项，让浏览器重新选择下一种支持的编码。
 					const sources = Array.from(picture.querySelectorAll('source'));
 					const failed = sources.find((source) => image.currentSrc.endsWith(source.srcset));
-					if (disposed || !failed || failed === sources.at(-1) || (index > 0 && document.hidden)) return;
+					if (disposed || (index > 0 && document.hidden)) return;
+					if (!failed || failed === sources.at(-1)) {
+						if (index === 0) picture.remove();
+						return;
+					}
 					failed.remove();
 					continue;
 				}
-				if (!disposed && index <= targetIndex()) {
+				if (!disposed && index > 0 && index <= targetIndex()) {
 					container.replaceChildren(picture);
 					displayed = index;
 				}

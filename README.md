@@ -40,6 +40,7 @@ src/
     newtab/            # 新标签页覆盖页  -> build/newtab.html
     popup/             # 扩展弹窗页面     -> build/popup.html
 static/
+  first-paint.js       # 按 Svelte 预渲染标记填入本地时间，保留早期操作
   manifest.json        # MV3 清单（构建时自动补写 CSP）
   icons/  images/      # 静态资源
 scripts/

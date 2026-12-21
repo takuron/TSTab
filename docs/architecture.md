@@ -29,6 +29,7 @@ TSTab 是 SvelteKit adapter-static 全预渲染的 Chrome/Edge MV3 新标签页�
 | `src/routes/+layout.svelte` | 全局样式、html lang、存储变更监听、错误提示 |
 | `src/routes/newtab/+page.svelte` | 初始化本地数据，组装新标签页与按需加载一言 |
 | `src/routes/popup/+page.svelte` | 加载语言偏好，读取当前标签页并管理快捷访问 |
+| `static/first-paint.js` | 读取新标签页预渲染标记，提前填充本地时间、日期并暂存接管前的操作 |
 | `static/_locales/zh_CN/messages.json` / `en/messages.json` | 浏览器与商店识别的扩展名称、描述及工具栏标题 |
 | `scripts/extension-locales.mjs` | 校验原生语言目录、默认语言、消息引用与描述长度，供构建和测试复用 |
 | `tests/helpers.mjs` / `regressions.test.mjs` / `i18n.test.mjs` / `browser-smoke.mjs` | 独立页面上下文、共享锁/存储模拟、翻译完整性检查及临时 Chromium 界面回归 |
@@ -104,6 +105,25 @@ TSTab 是 SvelteKit adapter-static 全预渲染的 Chrome/Edge MV3 新标签页�
 
 ## 10 新标签页首屏
 
-- 设置和快捷访问各自加载。设置就绪后搜索选择器可用，默认壁纸立即挂载。时间、搜索、一言、Dock、浮动按钮与壁纸均无入场动画，设置面板首次打开时动态导入。
+### 构建与首次绘制
+
+新标签页只有一份 Svelte 模板。SvelteKit 在构建时预渲染时钟、搜索表单、设置按钮和启动渐变。沿用完整的 DaisyUI dark 样式和外部样式表，保留 `.glass` 的原有层叠效果。主体顶部间距为 21vh，时钟在 lg 断点前后分别为 64 px 和 96 px，日期行高分别为 28 px 和 32 px。预填充前按对应行高占位，时钟、搜索框与一言之间保留原有的 56 px 间距。
+
+当前时刻取决于打开页面的时间和本机时区。按 `TimeDisplay.svelte` 的写法，在仅包含文本的元素上用 `data-prefill` 声明 `Intl.DateTimeFormat` 选项，Svelte 接管时复用同一组选项。例如：
+
+```svelte
+<div data-prefill={JSON.stringify(timeFormat)}>{now ? clock.format(now) : ''}</div>
+```
+
+`+page.svelte` 通过 `svelte:head` 引入带 `defer`、`blocking="render"` 的本地脚本 `first-paint.js`。解析完 HTML 后，它按文档初始语言填入本地时间与日期，无需读取存储。扩展构建将 SvelteKit 启动脚本外部化并标记为 `defer`，按文档顺序在预填充之后运行。接管后由 Svelte 更新时钟和语言，初始文档为简体中文，英语用户在语言初始化后切换。
+
+### 交互与附属内容
+
+- 启动脚本为 `data-search` 表单和 `data-settings` 按钮暂存操作标记。用户输入和选区保留在原生控件内。框架接管后移除临时处理器，待设置就绪再执行待提交的搜索，继续编辑会取消待提交操作。设置面板在首次点击时动态导入。
+- 设置就绪后立即启用搜索引擎选择器并应用壁纸。下一任务动态加载 Dock，手动模式读取快捷访问，书签模式读取选定文件夹。仅超宽列表在 Dock 内横向滚动，普通列表保留阴影和悬停范围。窄窗口下右侧按钮纵向排列以避开 Dock，图标使用浏览器懒加载。仅在一言开启时动态导入展示组件、读取缓存，首次网络补充在空闲时进行。
+- 首屏无入场动画。启动渐变使用 `--bg-startup`，用户选择的渐变仍为 `--bg-gradient`。
+
+### 壁纸
+
 - `DEFAULT_CONFIG.backgroundImage` 保留原 JPG 路径作为内置壁纸标识，兼容旧设置和备份。渐变模式优先，`backgroundStyle` 仅为 URL 或上传等自定义图片生成 CSS。默认壁纸使用同名目录里的 `bg_medium`、`bg_large`、`bg_original`，由 `picture` 按 JPEG XL → AVIF → WebP 选择支持的格式，解码失败再试下一种。全部失败则保留已显示的图片或渐变。
-- 所有窗口先用 1920 × 1440 居中覆盖。预览绘制后，页面可见时空闲升级。宽、高分别乘以设备像素比，两者都不超过最小图时无需升级，两者都不超过 3840 × 2880 时用该档，其余使用 5184 × 3888。目标图解码后一次替换，窗口或像素比变化稳定 200 ms 后重新判断，只升不降。切换背景和卸载时取消调度并忽略迟到的解码结果。
+- 所有窗口先用 1920 × 1440 居中覆盖。最小图先插入页面，允许浏览器渐进绘制，是否显示中间画面由解码器和读取速度决定。预览绘制后，页面可见时空闲升级。宽、高分别乘以设备像素比，两者都不超过最小图时无需升级，两者都不超过 3840 × 2880 时用该档，其余使用 5184 × 3888。目标图解码后一次替换，窗口或像素比变化稳定 200 ms 后重新判断，只升不降。切换背景和卸载时取消调度并忽略迟到的解码结果。

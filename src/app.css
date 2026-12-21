@@ -9,6 +9,8 @@
 
 	/* 背景 */
 	--bg-primary: #333333;
+	--bg-startup: linear-gradient(180deg, #304762, #465d74 47%, #303d50);
+	--bg-gradient: linear-gradient(135deg, rgba(91, 134, 229, 0.6), rgba(54, 209, 220, 0.6));
 	--bg-secondary: rgba(0, 0, 0, 0.25);
 	--bg-card: rgba(0, 0, 0, 0.4);
 	--bg-overlay: rgba(0, 0, 0, 0.5);
@@ -53,6 +55,16 @@ body {
 
 /* ---- 毛玻璃工具类 ---- */
 @layer components {
+	/* 两侧为浮动按钮留空，支持 round 的浏览器按完整图标列收窄。 */
+	.dock-width {
+		--limit: calc(100vw - var(--dock-inset));
+		max-width: var(--limit);
+		@supports (width: round(down, 10px, 1px)) {
+			/* 每列 3rem 图标 + 0.75rem 间距。两端内外边距扣除末尾间距。 */
+			--edges: 1.75rem;
+			max-width: calc(round(down, var(--limit) - var(--edges), 3.75rem) + var(--edges));
+		}
+	}
 	.glass {
 		background-color: var(--bg-secondary);
 		backdrop-filter: blur(10px);
