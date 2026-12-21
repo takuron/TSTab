@@ -6,22 +6,26 @@
 	import QuoteCard from '$lib/components/QuoteCard.svelte';
 	import SearchBar from '$lib/components/SearchBar.svelte';
 	import Security from '$lib/components/Security.svelte';
-	import SettingsModal from '$lib/components/SettingsModal.svelte';
+	import DefaultWallpaper from '$lib/components/DefaultWallpaper.svelte';
+	import { DEFAULT_CONFIG } from '$lib/config';
 	import TimeDisplay from '$lib/components/TimeDisplay.svelte';
 	import { backgroundStyle, bookmarkDock, quickAccess, quote, runAction, settings } from '$lib/stores';
 
 	let openSettings = false;
 	let quoteEnabledRef = false;
 	let quoteBooted = false;
-	// 背景图延迟到首帧绘制后再应用，避免大图（预设/URL/base64）解码阻塞正文渲染。
-	let bgReady = false;
+	let SettingsModal;
 
-	onMount(async () => {
-		// settings 与 quickAccess 相互独立，并行加载缩短启动等待。
-		await runAction(() => Promise.all([settings.load(), quickAccess.load()]));
-		// 双帧 rAF 确保首帧完全绘制后，再加载背景图，实现“先进入首页，后加载背景”。
-		requestAnimationFrame(() => requestAnimationFrame(() => (bgReady = true)));
+	onMount(() => {
+		// 设置就绪即可挂载壁纸，快捷访问单独加载。
+		void runAction(() => settings.load());
+		void runAction(() => quickAccess.load());
 	});
+
+	async function showSettings() {
+		SettingsModal ??= (await import('$lib/components/SettingsModal.svelte')).default;
+		openSettings = true;
+	}
 
 	// 快捷访问开启书签模式时，随文件夹变化同步加载书签 Dock。
 	$: bookmarkFolder = $settings.ready && $settings.quickAccessMode === 'bookmark' ? $settings.bookmarkFolderId : null;
@@ -52,15 +56,17 @@
 	<title>{$_('newtab.title')}</title>
 </svelte:head>
 
-<!-- 背景：首帧先以渐变占位，bgReady（首帧绘制完毕）后才应用真实背景图，避免大图解码阻塞首屏。 -->
+<!-- 以旧版图片路径识别内置壁纸，设置与备份均无需迁移。 -->
 <div
-	class="fixed inset-0 -z-10 bg-cover bg-center animate-[fade-blur-in_0.65s_cubic-bezier(0.25,0.45,0.45,0.94)_forwards]"
-	style="background-image: {$backgroundStyle && bgReady ? $backgroundStyle : 'linear-gradient(135deg, rgba(91,134,229,0.6) 0%, rgba(54,209,220,0.6) 100%)'}"
-></div>
-<!-- 使用图片背景时叠加暗色调层，提升文字可读性 -->
-{#if $backgroundStyle && bgReady}
-	<div class="fixed inset-0 -z-10 bg-black/35"></div>
-{/if}
+	class="fixed inset-0 -z-10 bg-cover bg-center"
+	style:background-image={$backgroundStyle || 'linear-gradient(135deg, rgba(91,134,229,0.6) 0%, rgba(54,209,220,0.6) 100%)'}
+>
+	{#if $settings.ready && $settings.backgroundType !== 'gradient' && $settings.backgroundImage === DEFAULT_CONFIG.backgroundImage}
+		<DefaultWallpaper />
+	{:else if $backgroundStyle}
+		<div class="absolute inset-0 bg-black/35"></div>
+	{/if}
+</div>
 
 <!-- 主内容：时间+搜索固定在顶部，一言区域预留固定高度保证布局不跳动、与 dock 之间始终保留空隙 -->
 <main class="relative flex min-h-screen flex-col items-center px-5 pt-[21vh] text-white">
@@ -79,7 +85,7 @@
 <QuickAccessDock />
 
 <!-- 浮动操作按钮 -->
-<div class="fixed bottom-7 right-7 z-40 flex gap-3 animate-[fade_0.5s_ease-in-out]">
+<div class="fixed bottom-7 right-7 z-40 flex gap-3">
 	{#if $settings.quoteEnabled}
 		<button
 			type="button"
@@ -100,7 +106,7 @@
 		title={$_('newtab.settings')}
 		aria-label={$_('newtab.openSettingsAria')}
 		class="w-12 h-12 rounded-full glass border border-white/20 text-white flex items-center justify-center cursor-pointer transition hover:bg-[#399fff]/30 hover:-translate-y-0.5 focus:outline-2 focus:outline-[#399fff] active:scale-95"
-		onclick={() => (openSettings = true)}
+		onclick={() => runAction(showSettings)}
 	>
 		<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 			<circle cx="12" cy="12" r="3"></circle>
@@ -109,7 +115,9 @@
 	</button>
 </div>
 
-<SettingsModal bind:open={openSettings} />
+{#if SettingsModal}
+	<SettingsModal bind:open={openSettings} />
+{/if}
 
 <!-- 组件效果 -->
 <Security />

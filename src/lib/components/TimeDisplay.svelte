@@ -34,7 +34,7 @@
 	});
 </script>
 
-<div class="text-center mb-14 animate-[fade_0.5s_ease-in-out]">
+<div class="text-center mb-14">
 	<div class="font-medium text-[64px] lg:text-[96px] leading-none tracking-tight mb-2 text-white drop-shadow-lg">
 		{time}
 	</div>

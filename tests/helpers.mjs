@@ -21,11 +21,11 @@ class Locks {
 
 export function environment(initial = {}, options = {}) {
 	const db = structuredClone(initial), listeners = new Set(), locks = new Locks();
-	const env = { db, locks, failWrite: false, fetch: options.fetch ?? (async () => { throw new Error('Offline'); }) };
+	const env = { db, locks, reads: [], failWrite: false, fetch: options.fetch ?? (async () => { throw new Error('Offline'); }) };
 	env.context = () => {
 		const chrome = { runtime: {}, storage: {
 			local: {
-				get(keys, done) { queueMicrotask(() => done(structuredClone(keys === null ? db : Object.fromEntries(keys.map((key) => [key, db[key]]))))); },
+				get(keys, done) { env.reads.push(keys); queueMicrotask(() => done(structuredClone(keys === null ? db : Object.fromEntries(keys.map((key) => [key, db[key]]))))); },
 				set(items, done) { queueMicrotask(() => {
 					if (env.failWrite) chrome.runtime.lastError = { message: 'QUOTA_BYTES exceeded' };
 					else Object.assign(db, structuredClone(items));

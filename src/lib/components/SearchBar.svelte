@@ -23,7 +23,7 @@
 
 <form
 	onsubmit={onSearch}
-	class="search-section relative z-50 w-full max-w-[600px] mb-14 animate-[slide-in_0.3s_ease-out]"
+	class="search-section relative z-50 w-full max-w-[600px] mb-14"
 >
 	<div
 		class="flex items-center gap-2 glass rounded-full p-2 border border-white/20 transition-all duration-300 focus-within:border-white/40 focus-within:bg-black/40 focus-within:shadow-[0_4px_16px_rgba(0,0,0,0.2)]"

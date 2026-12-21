@@ -4,7 +4,7 @@
 	import { quote } from '$lib/stores';
 </script>
 
-<div class="text-center max-w-[800px] mb-10 px-6 animate-[fade_0.5s_ease-in-out]">
+<div class="text-center max-w-[800px] mb-10 px-6">
 	{#if $quote.loading}
 		<p class="text-base lg:text-lg font-light italic text-white/70">{$_('quote.loading')}</p>
 	{:else}

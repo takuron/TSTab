@@ -18,7 +18,7 @@
 {#if items.length > 0}
 	<nav
 		aria-label={$_('qaDock.aria')}
-		class="fixed left-1/2 -translate-x-1/2 z-40 flex items-end gap-3 px-5 py-3 glass rounded-[25px] border border-white/20 shadow-[0_8px_32px_rgba(0,0,0,0.3)] {$settings.quickAccessPosition === 'top' ? 'top-5' : 'bottom-5'} animate-[fade_0.4s_ease-out]"
+		class="fixed left-1/2 -translate-x-1/2 z-40 flex items-end gap-3 px-5 py-3 glass rounded-[25px] border border-white/20 shadow-[0_8px_32px_rgba(0,0,0,0.3)] {$settings.quickAccessPosition === 'top' ? 'top-5' : 'bottom-5'}"
 	>
 		{#each items as item (item.id)}
 			<a

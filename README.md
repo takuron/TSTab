@@ -73,7 +73,7 @@ pnpm run build
 3. 点击「加载已解压的扩展程序」，选择 `build/` 目录
 4. 打开新标签页即可看到新界面；点击工具栏扩展图标可使用「添加到快捷访问」弹窗
 
-> 默认背景图 `images/kevin-jiner-g-6gKgRC30k-unsplash.jpg` 来自 [Kévin JINER](https://unsplash.com/photos/a-snow-covered-mountain-with-a-clear-blue-sky-g-6gKgRC30k)（[Unsplash](https://unsplash.com/)）。站点预置图标来自 [dashboard-icons](https://github.com/homarr-labs/dashboard-icons)（Apache-2.0）；界面参考 Snow。项目采用 GPL v3，素材按各自许可证使用（见设置中的来源清单与仓库根目录 `LICENSE`）。
+> 默认背景图 `images/kevin-jiner-g-6gKgRC30k-unsplash/` 来自 [Kévin JINER](https://unsplash.com/photos/a-snow-covered-mountain-with-a-clear-blue-sky-g-6gKgRC30k)（[Unsplash](https://unsplash.com/)）。站点预置图标来自 [dashboard-icons](https://github.com/homarr-labs/dashboard-icons)（Apache-2.0）；界面参考 Snow。项目采用 GPL v3，素材按各自许可证使用（见设置中的来源清单与仓库根目录 `LICENSE`）。
 
 ### 说明：MV3 与 CSP
 

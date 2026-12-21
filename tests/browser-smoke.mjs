@@ -19,7 +19,25 @@ processHandle.stderr.on('data', () => {});
 let endpoint;
 
 class CDP {
- constructor(ws){this.ws=ws;this.id=0;this.pending=new Map();this.errors=[];ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id){const p=this.pending.get(m.id);this.pending.delete(m.id);m.error?p.reject(m.error):p.resolve(m.result);}else if(m.method==='Runtime.exceptionThrown')this.errors.push(m.params.exceptionDetails);};}
+	constructor(ws) {
+		this.ws = ws;
+		this.id = 0;
+		this.pending = new Map();
+		this.errors = [];
+		this.requests = [];
+		ws.onmessage = e => {
+			const m = JSON.parse(e.data);
+			if (m.id) {
+				const pending = this.pending.get(m.id);
+				this.pending.delete(m.id);
+				m.error ? pending.reject(m.error) : pending.resolve(m.result);
+			} else if (m.method === 'Network.requestWillBeSent') {
+				this.requests.push(m.params);
+			} else if (m.method === 'Runtime.exceptionThrown') {
+				this.errors.push(m.params.exceptionDetails);
+			}
+		};
+	}
  static async connect(url){const ws=new WebSocket(url);await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});const client=new CDP(ws);clients.push(client);return client;}
  send(method,params={}){return new Promise((resolve,reject)=>{const id=++this.id;this.pending.set(id,{resolve,reject});this.ws.send(JSON.stringify({id,method,params}));});}
  async eval(expression){const r=await this.send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true,userGesture:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;}
@@ -50,6 +68,102 @@ assert.ok(['添加到快捷访问', 'Add to Quick Access'].includes(nativeTitle)
 assert.equal(await a.eval('chrome.runtime.getManifest().action.default_title'), nativeTitle);
 assert.ok(await a.eval("chrome.runtime.getManifest().description === chrome.i18n.getMessage('extensionDescription')"));
 const base=await a.eval('location.origin');
+// 默认小窗口只请求最小图，放大时分别验证高度、宽度与设备像素比。
+const wallpaper = "document.querySelector('picture img')?.currentSrc";
+let loaderId;
+const images = () => a.requests
+	.filter(event => event.loaderId === loaderId)
+	.map(event => event.request.url.split('/').pop())
+	.filter(name => name.startsWith('bg_') || name.endsWith('.jpg'));
+async function reloadWallpaper() {
+	const origin = await a.eval('performance.timeOrigin');
+	a.requests.length = 0;
+	({ loaderId } = await a.send('Page.navigate', { url: base + '/newtab.html' }));
+	await new Promise(resolve => setTimeout(resolve, 100));
+	await a.until(`performance.timeOrigin !== ${origin} && ${wallpaper}?.includes('bg_medium.')`);
+}
+await reloadWallpaper();
+const first = await a.eval(wallpaper);
+assert.match(first, /bg_medium\.(jxl|avif|webp)$/);
+assert.deepEqual(images(), [first.split('/').pop()]);
+const viewport = (width, height, deviceScaleFactor) =>
+	a.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor, mobile: false });
+await viewport(960, 721, 2);
+await a.until(`${wallpaper}?.includes('bg_large.')`);
+await viewport(1921, 800, 2);
+await a.until(`${wallpaper}?.includes('bg_original.')`);
+await viewport(960, 720, 2);
+await a.eval('new Promise(resolve => setTimeout(resolve, 350))');
+assert.match(await a.eval(wallpaper), /bg_original/);
+console.log('wallpaper', images());
+
+// 大窗口冷启动时暂缓空闲任务，确认搜索已可用、最小图已绘制且没有提前请求高清图。
+await a.send('Page.enable');
+const holdIdle = await a.send('Page.addScriptToEvaluateOnNewDocument', { source: `
+	window.requestIdleCallback = callback => { window.runUpgrade = callback; return 1; };
+	window.cancelIdleCallback = () => { window.runUpgrade = undefined; };
+` });
+await viewport(2000, 900, 2);
+await reloadWallpaper();
+await a.until("typeof window.runUpgrade === 'function'");
+assert.ok(await a.eval("document.querySelector('form select:enabled') && getComputedStyle(document.querySelector('picture img')).objectFit === 'cover'"));
+assert.deepEqual(images(), [first.split('/').pop()]);
+await a.eval('window.runUpgrade()');
+await a.until(`${wallpaper}?.includes('bg_original.')`);
+assert.deepEqual(images(), [first.split('/').pop(), first.split('/').pop().replace('medium', 'original')]);
+
+// 切换为渐变后，即使先前的回调迟到，也不能恢复默认壁纸。
+await a.eval("chrome.storage.local.set({backgroundType:'gradient'})");
+await a.until("!document.querySelector('picture')");
+await a.eval("chrome.storage.local.set({backgroundType:'preset'}); window.runUpgrade = undefined");
+await a.until("typeof window.runUpgrade === 'function'");
+await a.eval("window.stale = window.runUpgrade; chrome.storage.local.set({backgroundType:'gradient'})");
+await a.until("!document.querySelector('picture')");
+const count = images().length;
+await a.eval('window.stale()');
+assert.equal(images().length, count);
+assert.equal(await a.eval("!!document.querySelector('picture')"), false);
+await a.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: holdIdle.identifier });
+await viewport(960, 720, 2);
+await a.eval("chrome.storage.local.set({backgroundType:'preset'})");
+await a.until(`${wallpaper}?.includes('bg_medium.')`);
+
+// 模拟前两种格式读取失败，验证浏览器回退到 WebP。
+await a.send('Network.setBlockedURLs', { urls: ['http://*', 'https://*', '*bg_medium.jxl', '*bg_medium.avif'] });
+await reloadWallpaper();
+assert.match(await a.eval(wallpaper), /bg_medium\.webp$/);
+const candidates = ['bg_medium.jxl', 'bg_medium.avif', 'bg_medium.webp'];
+assert.deepEqual(images(), candidates.slice(candidates.indexOf(first.split('/').pop())));
+console.log('fallback', images());
+
+// 高清图全部不可用时，最小图应保持可见。
+await a.send('Network.setBlockedURLs', { urls: ['http://*', 'https://*', '*bg_large.*'] });
+await viewport(1200, 800, 2);
+for (let i = 0; i < 100 && !images().includes('bg_large.webp'); i++) {
+	await new Promise(resolve => setTimeout(resolve, 50));
+}
+assert.ok(images().includes('bg_large.webp'));
+assert.match(await a.eval(wallpaper), /bg_medium\.webp$/);
+await viewport(960, 720, 2);
+await a.send('Network.setBlockedURLs', { urls: ['http://*', 'https://*'] });
+
+// 先读入压缩字节，以全新 Blob URL 单独测量首次解码，排除文件读取与已解码图片缓存。
+console.log('medium decode (ms)', await a.eval(`(async () => {
+	const result = {};
+	for (const format of ['jxl', 'avif', 'webp']) {
+		const bytes = await (await fetch('${first}'.replace(/\\.\\w+$/, '.' + format))).arrayBuffer();
+		const url = URL.createObjectURL(new Blob([bytes], { type: 'image/' + format }));
+		const image = new Image();
+		const start = performance.now();
+		image.src = url;
+		try {
+			await image.decode();
+			result[format] = Math.round((performance.now() - start) * 10) / 10;
+		} catch { result[format] = 'unsupported'; }
+		finally { URL.revokeObjectURL(url); }
+	}
+	return result;
+})()`));
 // 等待首次迁移写入完成，避免测试数据与初始化的默认设置互相覆盖。
 await a.until("chrome.storage.local.get(['locale','quickAccess']).then(value=>value.locale==='browser' && Array.isArray(value.quickAccess))");
 assert.equal(await a.eval("chrome.storage.local.get('searchEngine').then(value => value.searchEngine)"), 'default');
@@ -58,8 +172,10 @@ await a.until("document.documentElement.lang==='en-US' && document.querySelector
 assert.equal(await a.eval('document.title'), 'New Tab');
 assert.match(await a.eval("document.querySelector('meta[name=description]').content"), /A clean new tab/);
 const b=await page(base+'/newtab.html');await b.until("document.documentElement.lang==='en-US' && document.querySelectorAll('nav a').length===2");
+const scriptsBeforeSettings = a.requests.filter(event => event.request.url.endsWith('.js')).length;
 await a.eval("document.querySelector('button[aria-label=\"Open settings\"]').focus();document.querySelector('button[aria-label=\"Open settings\"]').click()");
 await a.until("document.querySelector('dialog')?.open");
+assert.ok(a.requests.filter(event => event.request.url.endsWith('.js')).length > scriptsBeforeSettings);
 assert.equal(await a.eval("document.activeElement.closest('dialog')!==null"),true);
 assert.ok(await a.eval("document.querySelector('dialog').textContent.includes('Third-party API')"));
 // 通过真实页面选择器修改设置，验证另一页面实时同步。

@@ -35,10 +35,15 @@ const area = {
 	async getAll(): Promise<Record<string, unknown>> {
 		return isExtension() ? chromeCall((done) => chrome.storage.local.get(null, done)) : readLocal();
 	},
+	async getMultiple(keys: string[]): Promise<Record<string, unknown>> {
+		// 扩展按键读取，开发环境只解析一次本地快照。
+		const values = isExtension()
+			? await chromeCall<Record<string, unknown>>((done) => chrome.storage.local.get(keys, done))
+			: readLocal();
+		return Object.fromEntries(keys.map((key) => [key, values[key]]));
+	},
 	async get(key: string): Promise<unknown> {
-		if (!isExtension()) return readLocal()[key];
-		const values = await chromeCall<Record<string, unknown>>((done) => chrome.storage.local.get([key], done));
-		return values[key];
+		return (await area.getMultiple([key]))[key];
 	},
 	async setMultiple(items: Record<string, unknown>): Promise<void> {
 		if (isExtension()) await chromeCall<void>((done) => chrome.storage.local.set(items, done));
@@ -80,10 +85,7 @@ export const StorageManager = {
 	/** @param key 存储键 @returns 对应值 */
 	get: area.get,
 	/** @param keys 存储键列表 @returns 对应键值 */
-	async getMultiple(keys: string[]): Promise<Record<string, unknown>> {
-		const all = await area.getAll();
-		return Object.fromEntries(keys.map((key) => [key, all[key]]));
-	},
+	getMultiple: area.getMultiple,
 	/** @param key 存储键 @param value 新值 @returns 写入完成 */
 	set(key: string, value: unknown): Promise<void> {
 		return transaction((storage) => storage.set(key, value));

@@ -20,6 +20,7 @@ TSTab 是 SvelteKit adapter-static 全预渲染的 Chrome/Edge MV3 新标签页�
 | `src/lib/dockIcons.ts` | 域名与本地 SVG 预置图标映射 |
 | `src/lib/licenses.ts` | 设置面板中的第三方许可来源清单 |
 | `src/lib/i18n/index.js` | 语言包注册、浏览器语言归一化、设置同步 |
+| `src/lib/components/DefaultWallpaper.svelte` | 内置壁纸选图、解码回退、空闲升级与清理 |
 | `src/lib/components/SettingsModal.svelte` | 原生模态 dialog、设置、背景、快捷访问编辑、导入导出 |
 | `src/lib/components/SearchBar.svelte` | 搜索输入与原生 select 引擎选择器 |
 | `src/lib/components/QuickAccessDock.svelte` | 按稳定 ID 渲染手动条目或书签，支持顶部/底部位置 |
@@ -38,9 +39,9 @@ TSTab 是 SvelteKit adapter-static 全预渲染的 Chrome/Edge MV3 新标签页�
 
 所有写入，以及涉及旧数据的读取—修改—写入，使用同一个同源 Web Lock：`tstab:storage`。锁作用于同一扩展的所有页面，popup 和新标签页共享。生产扩展及 localhost 均支持该 API；不支持 Web Locks 的环境不会使用不安全的无锁写入。
 
-- `StorageManager.transaction(action)` 给回调提供 `get/getAll/set/setMultiple/removeMultiple`，回调内使用此接口，不得嵌套调用加锁的公共方法，也不得等待网络。
+- `StorageManager.transaction(action)` 给回调提供 `get/getMultiple/getAll/set/setMultiple/removeMultiple`，回调内使用此接口，不得嵌套调用加锁的公共方法，也不得等待网络。
 - Chrome 回调检查 `runtime.lastError` 并拒绝 Promise；页面状态在成功提交后才更新。
-- `settings.load()` 在锁内读取并修复缺失/异常字段；`settings.save(partial)` 校验增量设置后先乐观更新界面，再在锁内合并最新快照、只写指定字段，仅当合并结果与乐观界面不同步时才重新刷新界面。保存失败不回退、不报错，保持乐观界面。
+- `settings.load()` 在锁内按 `DEFAULT_CONFIG` 的键批量读取并修复缺失/异常字段，扩展端不读取快捷访问和一言缓存；`settings.save(partial)` 校验增量设置后先乐观更新界面，再在锁内合并最新快照、只写指定字段，仅当合并结果与乐观界面不同步时才重新刷新界面。保存失败不回退、不报错，保持乐观界面。
 - `quickAccess.load()` 在锁内规范化旧数据、补充稳定 ID；增删改排序均重新读取最新列表。
 - 布局挂载时调用 `startStorageSync()`，通过 `StorageManager.subscribe()` 监听 Chrome storage 或开发环境 storage 事件，重新加载受影响的 store；布局销毁时清理监听。
 - 用户事件通过 `runAction()` 捕获失败，`operationError` 保存翻译键；页面及设置 dialog 显示可关闭的错误提示。设置保存自身不抛错，失败时保留乐观界面，因此不触发该提示。
@@ -100,3 +101,9 @@ TSTab 是 SvelteKit adapter-static 全预渲染的 Chrome/Edge MV3 新标签页�
 浏览器与商店使用独立的原生本地化：manifest 的 `default_locale` 为 `zh_CN`，`name / description / action.default_title` 使用 `__MSG_*__` 引用。`static/_locales/zh_CN` 对应界面 `zh-CN`，`static/_locales/en` 对应界面 `en-US` 并覆盖英文地区变体。原生元数据由浏览器语言决定，设置中的语言偏好只影响扩展页面。新增语言需同步 `scripts/extension-locales.mjs` 的映射、界面注册、设置校验及完整语言包。
 
 `tests/i18n.test.mjs` 检查双语键与插值参数、实际消息格式化、组件静态文案/可访问性属性、动态翻译引用、原生清单与构建失败分支。
+
+## 10 新标签页首屏
+
+- 设置和快捷访问各自加载。设置就绪后搜索选择器可用，默认壁纸立即挂载。时间、搜索、一言、Dock、浮动按钮与壁纸均无入场动画，设置面板首次打开时动态导入。
+- `DEFAULT_CONFIG.backgroundImage` 保留原 JPG 路径作为内置壁纸标识，兼容旧设置和备份。渐变模式优先，`backgroundStyle` 仅为 URL 或上传等自定义图片生成 CSS。默认壁纸使用同名目录里的 `bg_medium`、`bg_large`、`bg_original`，由 `picture` 按 JPEG XL → AVIF → WebP 选择支持的格式，解码失败再试下一种。全部失败则保留已显示的图片或渐变。
+- 所有窗口先用 1920 × 1440 居中覆盖。预览绘制后，页面可见时空闲升级。宽、高分别乘以设备像素比，两者都不超过最小图时无需升级，两者都不超过 3840 × 2880 时用该档，其余使用 5184 × 3888。目标图解码后一次替换，窗口或像素比变化稳定 200 ms 后重新判断，只升不降。切换背景和卸载时取消调度并忽略迟到的解码结果。

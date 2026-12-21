@@ -21,6 +21,21 @@ test('长路径及查询参数不触发回溯，端口与大写协议正确识�
 	assert.match(buildSearchUrl('中文 搜索', 'google'), /q=%E4%B8%AD/);
 });
 
+test('设置初始化、修复和保存仅读取设置键，旧壁纸备份仍有效', async () => {
+	const path = 'images/kevin-jiner-g-6gKgRC30k-unsplash.jpg';
+	const env = environment({ backgroundImage: path, locale: 'invalid', quickAccess: [], quoteCache: cache() });
+	const { stores, load } = env.context();
+	await stores.settings.load();
+	assert.equal(env.db.locale, 'browser');
+	await stores.settings.save({ locale: 'en-US' });
+	const keys = Object.keys(load('src/lib/config.ts').DEFAULT_CONFIG).sort();
+	assert.equal(env.reads.length, 2);
+	for (const read of env.reads) assert.deepEqual([...read].sort(), keys);
+	await stores.importBackup({ version: '1.0', config: { backgroundType: 'preset', backgroundImage: path } });
+	assert.equal(get(stores.settings).backgroundImage, path);
+	assert.equal(get(stores.backgroundStyle), '');
+});
+
 test('独立页面同时修改不同设置不会回滚彼此的字段', async () => {
 	const env = environment(), a = env.context(), b = env.context();
 	await Promise.all([a.stores.settings.load(), b.stores.settings.load()]);

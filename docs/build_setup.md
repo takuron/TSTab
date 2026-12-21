@@ -60,3 +60,9 @@ pnpm run build
 运行 `pnpm run test`、`pnpm run check` 与 `pnpm run build`。回归测试使用独立 store 上下文和共享锁/存储模拟，并验证实际 svelte-i18n 插值。浏览器验收应加载最终 build，覆盖多页面保存、popup 固定语言、导入失败、离线一言、重复书签和设置 dialog 的 Tab/Esc/焦点恢复。开发模式须使用 localhost 或 HTTPS，保证 Web Locks 可用。
 
 可执行的 Chromium 冒烟测试：先 `pnpm run build`，再运行 `pnpm run test:browser`。需要系统安装 Chromium（可用 `CHROMIUM_PATH` 指定可执行文件）以及本机调试端口访问权限。脚本自行创建临时浏览器配置并在结束后删除，只操作其中的测试书签与存储，不连接日常使用的浏览器。涵盖原生 dialog 的 Tab/Esc/焦点、跨页面保存、复制/拖拽、键盘排序、重复书签、popup 语言与真实存储配额错误后的控件回退。
+
+### 默认壁纸验证
+
+`pnpm run test:browser` 还会检查最小图优先、设备像素比与跨档升级、缩小不降档、旧任务失效、格式回退、高清图失败时保留预览及首次打开设置时的脚本请求。
+
+2026-12-21 在 Chromium 159 无头模式下，使用三次独立浏览器启动测量 1920 × 1440 素材。每次先读取压缩字节，再创建新的 Blob URL，计时从设置图片地址到 `image.decode()` 完成。三次中位数为 JPEG XL 72.6 ms、AVIF 61.4 ms、WebP 56.8 ms。数据仅供本机参考，不包含磁盘读取或页面绘制，实际加载仍按 JPEG XL → AVIF → WebP 选择。

@@ -21,13 +21,16 @@ export async function runAction(action: () => unknown | Promise<unknown>): Promi
 	}
 }
 
+const settingKeys = Object.keys(DEFAULT_CONFIG);
+const quoteSettingKeys = [STORAGE_KEYS.QUOTE_ENABLED, STORAGE_KEYS.QUOTE_TYPES];
+
 function createSettingsStore() {
 	const { subscribe, set, update } = writable<Settings & { ready: boolean }>({ ...DEFAULT_CONFIG, quoteTypes: [...DEFAULT_CONFIG.quoteTypes], ready: false });
 	return {
 		subscribe,
 		async load(): Promise<void> {
 			await StorageManager.transaction(async (storage) => {
-				const all = await storage.getAll();
+				const all = await storage.getMultiple(settingKeys);
 				const next = normalizeSettings(all);
 				const repair = Object.fromEntries(Object.entries(next).filter(([key, value]) => JSON.stringify(all[key]) !== JSON.stringify(value)));
 				if (Object.keys(repair).length) await storage.setMultiple(repair);
@@ -42,7 +45,7 @@ function createSettingsStore() {
 			try {
 				await StorageManager.transaction(async (storage) => {
 					// 2. 在锁内合并最新快照，只提交本次改动字段，保留其他字段的最新值。
-					const merged = normalizeSettings({ ...await storage.getAll(), ...patch });
+					const merged = normalizeSettings({ ...await storage.getMultiple(settingKeys), ...patch });
 					await storage.setMultiple(patch);
 					// 3. 仅当快照合并结果与乐观界面不同步（并发改动或值被规范化）时才刷新界面。
 					if (JSON.stringify({ ...merged, ready: optimistic.ready }) !== JSON.stringify(optimistic)) {
@@ -60,9 +63,10 @@ function createSettingsStore() {
 /** 设置状态；加载修复历史异常值，保存先乐观更新界面再增量提交并按快照校准。 */
 export const settings = createSettingsStore();
 
-/** 背景 CSS 值；转义 URL 中的引号与控制字符，渐变模式返回空串。 */
+/** 自定义图片背景 CSS 值；内置壁纸和渐变由页面单独处理。 */
 export const backgroundStyle = derived(settings, ($s) =>
-	$s.backgroundType === 'gradient' || !$s.backgroundImage ? '' : `url(${JSON.stringify($s.backgroundImage)})`);
+	!$s.ready || $s.backgroundType === 'gradient' || !$s.backgroundImage || $s.backgroundImage === DEFAULT_CONFIG.backgroundImage
+		? '' : `url(${JSON.stringify($s.backgroundImage)})`);
 
 function createQuickAccessStore() {
 	const { subscribe, set } = writable<QuickAccessItem[]>([]);
@@ -287,7 +291,7 @@ function createQuoteStore() {
 		await navigator.locks.request('tstab:quote-network', { ifAvailable: true }, async (lock) => {
 			if (!lock) return;
 			const state = normalizeQuoteCache(await StorageManager.get(STORAGE_KEYS.QUOTE_CACHE));
-			const currentSettings = normalizeSettings(await StorageManager.getAll());
+			const currentSettings = normalizeSettings(await StorageManager.getMultiple(quoteSettingKeys));
 			if (!state || !currentSettings.quoteEnabled) return;
 			const idle = 1 - state.active;
 			if (state.initialized && state.slots[idle].data) return;
@@ -304,7 +308,7 @@ function createQuoteStore() {
 			}
 			await StorageManager.transaction(async (storage) => {
 				const latest = normalizeQuoteCache(await storage.get(STORAGE_KEYS.QUOTE_CACHE));
-				const latestSettings = normalizeSettings(await storage.getAll());
+				const latestSettings = normalizeSettings(await storage.getMultiple(quoteSettingKeys));
 				// 清空、导入、切换或修改分类之后，旧响应不得覆盖新的缓存。
 				if (!latest || latest.revision !== state.revision || !latestSettings.quoteEnabled ||
 					JSON.stringify(latestSettings.quoteTypes) !== JSON.stringify(currentSettings.quoteTypes)) return;

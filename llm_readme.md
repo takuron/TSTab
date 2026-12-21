@@ -81,7 +81,7 @@
 *   **规则：** 界面样式只使用 Tailwind CSS v4 工具类 + DaisyUI 5（仅 dark 主题）+ `src/app.css` 中定义的设计令牌与工具类（`.glass` / `.glass-strong`）。不得引入其他 UI 框架或独立的 CSS 文件。
 *   **视觉基准：** 所有界面必须维持现有毛玻璃风格（半透明 + `backdrop-blur`）与配色（强调色 `#399fff`，见 `app.css` 的 `:root` 变量）。
 *   **组件模式：** 遵循现有组件写法——状态用 `svelte/store` 的经典 writable store（`src/lib/stores.ts`）；props 用 `export let`；事件用 Svelte 5 的属性语法（`onclick={...}`）；组件内不直接读写 `chrome.storage`，一律通过 `StorageManager` 与 store 方法。
-*   **响应式动画：** 进出场动画复用 `app.css` 中已定义的 `fade` / `fade-blur-in` / `slide-in` / `slide-up` / `slide-down` / `shake` 关键帧，通过 Tailwind 任意值语法引用（如 `animate-[fade_0.5s_ease-in-out]`）。
+*   **响应式动画：** 进出场动画复用 `app.css` 中已定义的 `fade` / `slide-in` / `slide-up` / `slide-down` / `shake` 关键帧，通过 Tailwind 任意值语法引用（如 `animate-[fade_0.5s_ease-in-out]`）。
 
 ### 3.6 验证与构建纪律
 
